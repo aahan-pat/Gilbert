@@ -1,0 +1,14 @@
+# Swift build output
+.build/
+DerivedData/
+
+# Editor and personal settings
+.swiftpm/
+xcuserdata/
+.vscode/
+
+# macOS
+.DS_Store
+
+# Secrets
+.env
