@@ -26,18 +26,38 @@ private let fontFolder = URL(filePath: #filePath)
     .appending(path: "Sources/CursorOverlayDemo/Resources/font")
 
 @MainActor @Test func loadsTheIncludedFonts() {
-    PromptBox.loadFonts(from: fontFolder)
-    for name in ["m5x7", "Tiny5-Regular", "DotGothic16-Regular"] {
+    let names = ["DotGothic16-Regular", "Tiny5-Regular", "m5x7"]
+    #expect(PromptBox.loadFonts(from: fontFolder) == names)
+    for name in names {
         var configuration = PromptBox.Configuration()
         configuration.fontName = name
         #expect(TextStyle(configuration).font.fontName == name)
     }
 }
 
-@MainActor @Test func shortcutNeedsALetterOrNumberAndAModifier() {
-    #expect(HotKey(key: "g", modifiers: []) {} == nil)
-    #expect(HotKey(key: "g", modifiers: .shift) {} == nil)
-    #expect(HotKey(key: "!", modifiers: [.control, .option]) {} == nil)
+@Test func understandsWrittenShortcuts() throws {
+    let tab = try #require(Shortcut("option+tab"))
+    #expect(tab.name == "Option + Tab" && tab.menuKey == "\t")
+    #expect(tab.keyCode == UInt32(kVK_Tab) && tab.carbonModifiers == UInt32(optionKey))
+    #expect(Shortcut(" Alt + TAB ") == tab)
+
+    let letter = try #require(Shortcut("cmd+shift+ctrl+g"))
+    #expect(letter.name == "Control + Shift + Command + G")
+    #expect(letter.carbonModifiers == UInt32(controlKey | shiftKey | cmdKey))
+}
+
+@Test(arguments: ["", "a", "space", "delete", ",", "shift+g", "option+", "option+!", "option+gg", "hyper+g", "+g"])
+func rejectsUnusableShortcuts(text: String) {
+    #expect(Shortcut(text) == nil)
+}
+
+@MainActor @Test func keysOnTheirOwnOnlyWorkInTheTextbox() throws {
+    for text in ["return", "escape", "tab", "shift+return"] {
+        let shortcut = try #require(Shortcut(text))
+        #expect(!shortcut.worksEverywhere && HotKey(shortcut) {} == nil)
+    }
+    #expect(Shortcut("cmd+shift+z")?.isForEditing == true)
+    #expect(Shortcut("command+n")?.isForEditing == false)
 }
 
 @MainActor @Test func wrapsAndGrowsUpward() {

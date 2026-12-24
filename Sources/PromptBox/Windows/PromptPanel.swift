@@ -3,7 +3,8 @@ import AppKit
 /// Accepts typing without making Gilbert the active app, so the app you were using
 /// stays in front and gets the keyboard back when the textbox closes.
 final class PromptPanel: NSPanel {
-    var onEscape: (() -> Void)?
+    /// Sees every key first. Returns true if it was one of the textbox's own keys.
+    var onKey: ((NSEvent) -> Bool)?
     /// Copies something useful when no text is selected. Returns false if there is nothing.
     var onCopyWithoutSelection: (() -> Bool)?
 
@@ -25,24 +26,19 @@ final class PromptPanel: NSPanel {
 
     override var canBecomeKey: Bool { true }
 
-    /// Reached when no text view is taking input, such as while an answer arrives.
-    override func keyDown(with event: NSEvent) {
-        if event.keyCode == 53 { onEscape?() }
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .keyDown, onKey?(event) == true { return }
+        super.sendEvent(event)
     }
 
-    /// Editing shortcuts normally come from an Edit menu, which a menu bar app lacks.
+    /// Reached when no text view is taking input, such as while an answer arrives. Doing
+    /// nothing avoids the alert sound.
+    override func keyDown(with event: NSEvent) {}
+
+    /// Keys with Command arrive here before `sendEvent`.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
-        let action: Selector? =
-            switch (modifiers, event.charactersIgnoringModifiers?.lowercased()) {
-            case (.command, "x"): #selector(NSText.cut(_:))
-            case (.command, "c"): #selector(NSText.copy(_:))
-            case (.command, "v"): #selector(NSText.paste(_:))
-            case (.command, "a"): #selector(NSText.selectAll(_:))
-            case (.command, "z"): Selector(("undo:"))
-            case ([.command, .shift], "z"): Selector(("redo:"))
-            default: nil
-            }
+        if event.type == .keyDown, onKey?(event) == true { return true }
+        let action = EditingShortcut.action(for: event)
         if action == #selector(NSText.copy(_:)),
             ((firstResponder as? NSTextView)?.selectedRange().length ?? 0) == 0,
             onCopyWithoutSelection?() == true

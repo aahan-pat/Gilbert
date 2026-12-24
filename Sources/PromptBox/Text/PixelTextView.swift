@@ -38,6 +38,11 @@ final class PixelTextView: NSTextView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
+    var wrapWidth: Double {
+        get { Double(textContainer?.size.width ?? 0) }
+        set { textContainer?.size.width = newValue }
+    }
+
     /// Height of the text itself, without the inset.
     var textHeight: Double {
         guard let layoutManager, let textContainer else { return 0 }

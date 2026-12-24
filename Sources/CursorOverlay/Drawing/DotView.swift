@@ -21,6 +21,7 @@ final class DotView: NSView {
         withoutAnimation {
             dot.bounds = CGRect(x: 0, y: 0, width: size, height: size)
             dot.contentsScale = scale
+            dot.isHidden = configuration.isHidden
             if let image = configuration.image {
                 if isPixelArt, let pixels = configuration.bitmap?.cgImage {
                     dot.contents = pixels

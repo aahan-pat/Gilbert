@@ -20,22 +20,46 @@ No third-party packages are needed. Anthropic's Agent SDK offers a similar conne
 
 ## Structure
 
+Each folder in `Sources` is a separate module, and folders inside a module only group related files. The file a module is named after is the place to start reading.
+
 ```text
 Sources/
-├── Assistant/
-│   ├── Assistant.swift         # what any answer source must do
-│   ├── ClaudeCode.swift        # starts, talks to and stops Claude Code
-│   ├── ClaudeCodeEvent.swift   # reads each line of its output
-│   ├── ChildProcess.swift      # runs a program and passes lines to and from it
-│   ├── SavedConversations.swift # deletes saved conversations when they're closed
-│   └── AssistantError.swift    # the reasons Claude might not be working
-├── PromptBox/                  # gains an answer area
-├── SelectedText/               # reads highlighted text from other apps
-├── CursorOverlay/              # unchanged
-└── CursorOverlayDemo/
-    └── Config/
-        └── AssistantSettings.swift   # model, effort, instructions, error message
+├── Assistant/                      # gets answers
+│   ├── Assistant.swift             # what any answer source must do
+│   ├── AssistantError.swift        # the reasons Claude might not be working
+│   └── ClaudeCode/
+│       ├── ClaudeCode.swift        # starts, talks to and stops Claude Code
+│       ├── ClaudeCodeEvent.swift   # reads each line of its output
+│       ├── ChildProcess.swift      # runs a program and passes lines to and from it
+│       └── SavedConversations.swift # deletes saved conversations when they're closed
+├── PromptBox/                      # the textbox
+│   ├── PromptBox.swift             # typing, layout, scrolling and focus
+│   ├── Conversation/               # past questions and answers, the waiting line
+│   ├── Text/                       # font, colors, text views, typing cursor
+│   ├── Windows/                    # the see-through windows
+│   └── Keyboard/                   # the shortcut
+├── CursorOverlay/                  # the image that follows the cursor
+│   ├── CursorOverlay.swift         # settings, frame loop
+│   ├── Drawing/                    # image, dot and window
+│   └── Movement/                   # the spring
+├── SelectedText/                   # reads highlighted text from other apps
+├── SettingsMenu/                   # the /settings menu
+│   ├── Settings.swift              # every setting, grouped by page
+│   ├── SettingsStore.swift         # loads and saves changes
+│   ├── SettingsMenu.swift          # opening, closing, recording a key
+│   ├── KeyAction.swift             # what has a key, and which keys can't be used
+│   ├── SettingsPanel.swift         # which keys go to the menu or the chat
+│   ├── SettingsView.swift          # title, tabs and reset
+│   ├── Pages/                      # what's on each tab
+│   └── Controls/                   # switches, steppers, color rows
+└── CursorOverlayDemo/              # the app that connects the modules
+    ├── main.swift
+    ├── Config/                     # starting values
+    ├── Settings/                   # turns settings into each module's configuration
+    └── Resources/                  # images and fonts
 ```
+
+To add a file, put it in the folder that fits; `Package.swift` only changes for a new module. Tests are in `Tests`, with one folder per module.
 
 Everything goes through one small interface:
 
@@ -170,6 +194,17 @@ The rule: if it's on screen, Claude remembers it. Normally the open process does
 | Process ends unexpectedly | Its output ends before a `result` |
 
 The textbox shows the same default message for all of these: `errorMessage` in `AssistantSettings.swift`. The exact reason, from `AssistantError.swift`, is printed in Terminal.
+
+## Settings
+
+`Settings` holds the values. The app fills in the defaults from `Config`, and `SettingsStore` saves only what differs from them, in `~/Library/Application Support/Gilbert/Settings.json`. So a default changed later still reaches everything that wasn't changed in the menu.
+
+- **Applying changes.** The cat and text update at once. Changes for Claude apply when the menu closes, from the next question on, in the same conversation (**tested** with a stand-in for Claude Code).
+- **Keyboard.** While the menu is open, a typed letter closes it and goes to the chat. The exceptions are typing in one of the menu's own fields and recording a shortcut. Clicking another app closes the menu.
+- **Keys.** The ones that open Gilbert and show or hide the cat work in every app, so they need Control, Option or Command. The others only work while the textbox has the keyboard, so Return, Tab and Escape can be used on their own. Keys for copying and editing can't be taken, and no two actions can share a key.
+- **One theme.** There is one text color and one accent. The glow behind the text is dark for bright text and light for dark text, which keeps it readable over any window.
+- **Adding a setting.** Add it to `Settings`, to `copy` in the same file, to `Configurations.swift` and to a page. A test fails if `copy` is missing it.
+- **No `@State`.** In recent SDKs it needs the full Xcode app, so the menu uses `@Stored`, which is the same thing under another name.
 
 ## Highlighted text
 

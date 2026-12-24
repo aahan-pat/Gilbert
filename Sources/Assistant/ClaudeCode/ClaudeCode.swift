@@ -5,7 +5,7 @@ import Foundation
 /// One Claude Code process stays open per conversation and remembers it. If the process
 /// ends while the conversation is still open, the next question resumes it.
 public actor ClaudeCode: Assistant {
-    public struct Configuration: Sendable {
+    public struct Configuration: Sendable, Equatable {
         /// Places to look for Claude Code, in order. "~" means the home folder.
         public var locations = ["~/.local/bin/claude"]
         public var model = "sonnet"
@@ -24,7 +24,9 @@ public actor ClaudeCode: Assistant {
         var hasText = false
     }
 
-    private let configuration: Configuration
+    private var configuration: Configuration
+    /// True if the open process was started with an older configuration.
+    private var isOutdated = false
     private let folder: URL
     private let environment: [String: String]
     private let saved: SavedConversations
@@ -60,9 +62,17 @@ public actor ClaudeCode: Assistant {
         saved.deleteLeftovers()
     }
 
+    /// Changes the settings from the next question on. The conversation carries on.
+    public func configure(_ configuration: Configuration) {
+        guard configuration != self.configuration else { return }
+        self.configuration = configuration
+        isOutdated = process != nil
+    }
+
     // MARK: - Assistant
 
     public func prepare() async {
+        if !isBusy { await closeIfOutdated() }
         // A problem here will come up again, and be shown, when a question is asked.
         _ = try? startIfNeeded()
         restartIdleTimer()
@@ -70,6 +80,7 @@ public actor ClaudeCode: Assistant {
 
     public func ask(_ text: String) async -> AsyncThrowingStream<String, Error> {
         if isBusy { await stop() }
+        await closeIfOutdated()
         idleTimer?.cancel()
         let (stream, continuation) = AsyncThrowingStream<String, Error>.makeStream()
         question = Question(answer: continuation)
@@ -141,6 +152,12 @@ public actor ClaudeCode: Assistant {
             ended(process)
         }
         return process
+    }
+
+    private func closeIfOutdated() async {
+        guard isOutdated else { return }
+        isOutdated = false
+        await endProcess()
     }
 
     private func endProcess() async {

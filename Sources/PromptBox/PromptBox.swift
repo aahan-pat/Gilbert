@@ -16,6 +16,10 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
     /// Called when the attachment is dropped without being sent: by pressing Delete on an
     /// empty line, starting over or closing.
     public var onRemoveAttachment: (() -> Void)?
+    /// Called when /settings is typed.
+    public var onOpenSettings: (() -> Void)?
+    /// Called whenever the line being typed changes because of the user.
+    public var onType: (() -> Void)?
     /// Called when Escape stops an answer.
     public var onStop: (() -> Void)?
     /// Called whenever the text disappears, even if the conversation is kept.
@@ -47,8 +51,16 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
 
     private var attachmentText: String? { attachment ?? notice }
 
-    let configuration: Configuration
-    let style: TextStyle
+    /// Can be changed at any time. What's already on screen is redrawn to match.
+    public var configuration: Configuration {
+        didSet { applyConfiguration() }
+    }
+    private(set) var style: TextStyle
+    /// Keeps the textbox on screen while another window of this app has the keyboard, even
+    /// if there is no conversation yet.
+    public var isPinned = false
+    /// Whether `move` is being called to keep the text beside the cursor.
+    public var isFollowing = false
     var width: Double { configuration.textWidth + Self.inset * 2 + Self.scrollerWidth }
 
     let panel = PromptPanel()
@@ -67,9 +79,7 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
     /// The bottom-left corner stays here while the text grows upward.
     private var origin = NSPoint.zero
     private var area = NSRect.infinite
-    private var dark = true
     private var caretIsOn = true
-    private var isFollowing = false
 
     public init(configuration: Configuration = Configuration()) {
         self.configuration = configuration
@@ -94,7 +104,7 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
         // Typing after clicking the conversation goes to the typing line.
         transcript.view.onKeyDown = { [weak self] event in
             guard let self else { return }
-            guard !isAnswering else { return panel.keyDown(with: event) }
+            guard !isAnswering else { return }
             panel.makeFirstResponder(textView)
             textView.keyDown(with: event)
         }
@@ -120,12 +130,12 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
         edgeFade.colors = [NSColor.clear, .black, .black, .clear].map(\.cgColor)
         panel.contentView = content
         panel.delegate = self
-        panel.onEscape = { [weak self] in self?.escape() }
+        panel.onKey = { [weak self] in self?.handle($0) ?? false }
         panel.onCopyWithoutSelection = { [weak self] in self?.copyLatestAnswer() ?? false }
 
         scrollCatcher.onScroll = { [weak self] in self?.scrollView.scrollWheel(with: $0) }
         scrollCatcher.onClick = { [weak self] in self?.clickedElsewhere() }
-        applyColors(dark: true)
+        applyColors()
         updateLayout()
     }
 
@@ -137,7 +147,7 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
     public func show(textStart: NSPoint, following: Bool = false) {
         guard let area = Self.visibleArea(around: textStart) else { return }
         isFollowing = following
-        if !hasConversation { startFresh() }
+        if !hasConversation { clearTyping() }
         place(textStart: textStart, within: area)
         focus()
     }
@@ -176,8 +186,10 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
     private func startNewConversation() {
         removeAttachment()
         forgetConversation()
-        startFresh()
+        clearTyping()
         updateLayout()
+        // An answer in progress had taken the keyboard away from the typing line.
+        if panel.isKeyWindow { panel.makeFirstResponder(textView) }
     }
 
     private func forgetConversation() {
@@ -189,36 +201,73 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
         onEnd?()
     }
 
-    private func startFresh() {
-        clearTyping()
-        applyColors(
-            dark: NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua)
-    }
-
     /// Gives the keyboard back to the app in use, keeping any conversation on screen.
     private func clickedElsewhere() {
-        guard hasConversation else { return hide() }
+        guard hasConversation || isPinned else { return hide() }
         panel.orderOut(nil)
         scrollCatcher.orderOut(nil)
         panel.orderFrontRegardless()
     }
 
+    /// Types a key that was pressed somewhere else, as if it had been pressed here.
+    public func type(_ event: NSEvent) {
+        guard !isAnswering else { return }
+        panel.makeFirstResponder(textView)
+        textView.keyDown(with: event)
+    }
+
+    /// Slides the text left if it's covering, or covered by, something else on screen.
+    public func moveAside(from other: NSRect) {
+        guard panel.isVisible, panel.frame.intersects(other) else { return }
+        origin.x = max(area.minX, other.minX - width - Self.inset)
+        resize()
+    }
+
     private func clearTyping() {
         textView.string = ""
+        colorTyping()
         textView.undoManager?.removeAllActions()
     }
 
-    func applyColors(dark: Bool) {
-        self.dark = dark
-        let attributes = style.attributes(dark: dark)
+    private func applyConfiguration() {
+        style = TextStyle(configuration)
+        let width = configuration.textWidth
+        transcript.view.wrapWidth = width
+        attachmentView.wrapWidth = width
+        status.view.wrapWidth = width
+        marker.wrapWidth = style.indent
+        textView.wrapWidth = width - style.indent
+        textView.defaultParagraphStyle = style.paragraph
+        caret.setFrameSize(NSSize(width: caret.frame.width, height: style.caretHeight))
+        transcript.use(style: style)
+        status.use(style: style, words: configuration.waitingWords)
+        applyColors()
+        textView.textStorage?.setAttributes(
+            style.attributes, range: NSRange(location: 0, length: textView.string.utf16.count))
+        colorTyping()
+        updateLayout()
+        scrollToEnd()
+    }
+
+    /// Shows a command in its own color, so it's clear it won't be sent as a question.
+    private func colorTyping() {
+        let color = Command(textView.string) == nil ? style.color : configuration.commandColor
+        textView.textStorage?.addAttribute(
+            .foregroundColor, value: color,
+            range: NSRange(location: 0, length: textView.string.utf16.count))
+        // Otherwise the next letter would copy the color of the one before it.
+        textView.typingAttributes = style.attributes
+    }
+
+    private func applyColors() {
+        let attributes = style.attributes
         textView.typingAttributes = attributes
         var dimmed = attributes
-        dimmed[.foregroundColor] = style.dimmed(dark: dark)
+        dimmed[.foregroundColor] = style.dimmed
         marker.show(NSAttributedString(string: configuration.questionMarker, attributes: dimmed))
-        transcript.use(dark: dark)
         drawAttachment()
-        caret.color = style.color(dark: dark)
-        scrollView.scrollerKnobStyle = dark ? .light : .dark
+        caret.color = style.color
+        scrollView.scrollerKnobStyle = style.color.isBright ? .light : .dark
     }
 
     private func removeAttachment() {
@@ -234,9 +283,9 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
     }
 
     private func drawAttachment() {
-        var attributes = style.attributes(dark: dark)
+        var attributes = style.attributes
         attributes[.foregroundColor] =
-            attachment == nil ? style.accent(dark: dark) : style.dimmed(dark: dark)
+            attachment == nil ? style.accent : style.dimmed
         attributes[.paragraphStyle] = style.markedParagraph
         let line = attachmentText.map {
             configuration.attachmentMarker + "\t" + style.drawable($0)
@@ -253,10 +302,15 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
             if !hasConversation { hide() }
             return
         }
-        switch question.lowercased() {
-        case "/new": return startNewConversation()
-        case "/exit": return close()
-        default: break
+        switch Command(question) {
+        case .new: return startNewConversation()
+        case .exit: return close()
+        case .settings:
+            clearTyping()
+            updateLayout()
+            onOpenSettings?()
+            return
+        case nil: break
         }
         clearTyping()
         if let attachment { transcript.addAttachment(attachment) }
@@ -264,7 +318,7 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
         notice = nil
         transcript.addQuestion(question)
         isAnswering = true
-        status.start(dark: dark)
+        status.start()
         panel.makeFirstResponder(nil)
         updateLayout()
         scrollToEnd()
@@ -526,9 +580,29 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
 
     // MARK: - Keyboard and focus
 
+    /// Does what a key is set to do. Returns false if it isn't one of the textbox's keys.
+    private func handle(_ event: NSEvent) -> Bool {
+        // While composing, such as in Japanese, Return and Escape belong to the composing.
+        guard !textView.hasMarkedText(), let pressed = Shortcut(event) else { return false }
+        let keys = configuration.keys
+        let action: (() -> Void)? =
+            switch pressed {
+            case keys.send: submit
+            case keys.close: escape
+            case keys.newConversation: startNewConversation
+            case keys.settings: { [weak self] in self?.onOpenSettings?() }
+            default: nil
+            }
+        guard let action else { return false }
+        if !event.isARepeat { action() }
+        return true
+    }
+
     public func textDidChange(_ notification: Notification) {
+        colorTyping()
         updateLayout()
         scrollToCaret()
+        onType?()
     }
 
     public func textViewDidChangeSelection(_ notification: Notification) {
@@ -539,10 +613,12 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
     public func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
         switch selector {
         case #selector(NSResponder.insertNewline(_:)):
+            // Reached by the number pad's Enter, or when another key sends the question.
+            guard configuration.keys.send == Shortcut("return") else { return false }
             submit()
             return true
         case #selector(NSResponder.cancelOperation(_:)):
-            escape()
+            if configuration.keys.close == Shortcut("escape") { escape() }
             return true
         case #selector(NSResponder.deleteBackward(_:))
         where textView.string.isEmpty && attachment != nil:
@@ -561,7 +637,7 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
 
     /// Clicking elsewhere dismisses an unsent question but leaves a conversation open.
     public func windowDidResignKey(_ notification: Notification) {
-        guard hasConversation else { return hide() }
+        guard hasConversation || isPinned else { return hide() }
         caretIsOn = false
         updateCaret()
         updateScrollCatcher()

@@ -13,6 +13,8 @@ public final class CursorOverlay: NSObject {
         }
         /// The part of the square that is drawn on, as fractions of its size.
         private var artwork = Artwork.full
+        /// Hides the image or dot, while still reporting where it would be.
+        public var isHidden = false
         /// Keeps hard pixel edges instead of smoothing the image when it is resized.
         public var isPixelArt = false
         /// Longest side of the image, or diameter of the dot, in points.

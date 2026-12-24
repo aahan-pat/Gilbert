@@ -4,7 +4,7 @@
 
 Gilbert is a small pixel cat that follows your cursor on macOS. Press a shortcut to ask it something, and Claude's answer appears beside your cursor, with no window around it.
 
-- **Quick questions.** Press `Control + Option + G`, type, and press Return. Follow-ups work too.
+- **Quick questions.** Press `Option + Tab`, type, and press Return. Follow-ups work too.
 - **Highlighted text.** Highlight something in another app first, and it goes along with your question.
 - **Your own Claude Code.** Gilbert uses the Claude Code app already on your Mac and its sign-in, so there's no API key to set up.
 - **Answers only.** Claude can't open files, run commands or search the web from Gilbert.
@@ -33,13 +33,19 @@ The first run takes longer because it builds everything. The cat then appears be
 
 | To do this | Do this |
 |---|---|
-| Open or hide the textbox | `Control + Option + G` |
+| Open or hide the textbox | `Option + Tab` |
+| Show or hide the cat | `` Option + ` `` (the key above Tab) |
 | Send a question | Return |
 | Stop an answer | Escape |
 | Close and forget the conversation | Escape again, or `/exit` |
-| Start a new conversation | `/new` |
+| Start a new conversation | `/new` or `Cmd + N` |
+| Change settings | `/settings` or `Cmd + ,` |
 | Copy the latest answer | `Cmd + C` |
 | Leave out highlighted text | Delete, before typing anything |
+
+Commands turn blue once you've typed them in full, so you can tell they won't be sent to Claude.
+
+Most of these keys can be changed under **Keys** in the settings.
 
 ## Highlighted text
 
@@ -50,21 +56,25 @@ This needs a macOS permission, which belongs to the app you start Gilbert from, 
 
 Then restart Gilbert.
 
-This permission is powerful: anything else you run from that app can also read and control the apps you allow. To do without it, set `usesHighlightedText` to `false` in `AssistantSettings.swift`.
+This permission is powerful: anything else you run from that app can also read and control the apps you allow. To do without it, turn off **Use highlighted text** in `/settings`.
 
 This feature is new and hasn't been tested across many apps. Some may not share their highlighted text.
 
 ## Settings
 
-Edit a file in [`Sources/CursorOverlayDemo/Config`](Sources/CursorOverlayDemo/Config), then run Gilbert again.
+Type `/settings` in the chat, or choose Settings from the menu bar icon. The menu opens in the bottom right corner, and changes show straight away. Start typing to close it and go back to the chat.
+
+You can change the cat, text, colors, symbols, keys, Claude model and personality. Your changes are saved in `~/Library/Application Support/Gilbert`.
+
+The starting values, and a few settings that aren't in the menu, are in [`Sources/CursorOverlayDemo/Config`](Sources/CursorOverlayDemo/Config). Anything you've changed in the menu is used instead of the value there.
 
 | File | What's in it |
 |---|---|
 | `ImageSettings.swift` | The image, its size and how it moves |
-| `TextSettings.swift` | Font, colors, symbols and the shortcut |
+| `TextSettings.swift` | Font, colors, symbols and keys |
 | `AssistantSettings.swift` | Claude model, personality, highlighted text and the error message |
 
-To use your own image, put it in `Sources/CursorOverlayDemo/Resources/img` and set `imageFile`. Fonts go in `Resources/font`.
+To use your own image, put it in `Sources/CursorOverlayDemo/Resources/img` and set `imageFile` in `ImageSettings.swift`. To add a font, put it in `Sources/CursorOverlayDemo/Resources/font` and run Gilbert again. It then appears in the menu.
 
 ## Privacy
 
@@ -75,7 +85,7 @@ To use your own image, put it in `Sources/CursorOverlayDemo/Resources/img` and s
 ## If something goes wrong
 
 - **"Claude isn't working right now."** The reason is printed in Terminal. If you're signed out, run `claude` and type `/login`.
-- **The shortcut does nothing.** Another app or another copy of Gilbert may be using it. Change it in `TextSettings.swift`.
+- **The shortcut does nothing.** Another app or another copy of Gilbert may be using it. Choose Settings from the menu bar icon and pick a new one under Keys. The AltTab app, for example, also uses `Option + Tab`.
 - **Claude Code isn't found.** Run `which claude` and add the result to `claudeLocations` in `AssistantSettings.swift`.
 
 ## Code
@@ -88,7 +98,10 @@ Gilbert is written in Swift with AppKit and has no third-party packages.
 | `PromptBox` | The textbox, conversation and keyboard shortcut |
 | `Assistant` | Runs Claude Code and reads its answers |
 | `SelectedText` | Reads highlighted text from other apps |
-| `CursorOverlayDemo` | The app that puts these together, with its settings |
+| `SettingsMenu` | The `/settings` menu, and saving your changes |
+| `CursorOverlayDemo` | The app that puts these together, with its starting settings |
+
+Inside each one, files are grouped into folders by what they do. The [structure section](docs/claude-technical.md#structure) shows them all.
 
 Run the tests with:
 

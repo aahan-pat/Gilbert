@@ -6,7 +6,7 @@ This covers what it should feel like. See also [how it works](claude-technical.m
 
 ## The basic flow
 
-1. Press `Control + Option + G` and type a question.
+1. Press `Option + Tab` and type a question.
 2. Press Return. The question stays visible but dims, and the cat shows it's thinking.
 3. The answer appears a few words at a time, in the same pixel font.
 4. Type a follow-up, type `/new` to start over, or press Escape or type `/exit` to close.
@@ -63,6 +63,10 @@ Highlight text in any app, press the shortcut and ask about it. A dimmed line ab
 - Press Delete on an empty line to leave it out.
 - The same text isn't sent twice in one conversation. Highlight something else and press the shortcut to add it.
 - Nothing is sent until you press Return.
+
+## Settings
+
+Typing `/settings` opens a menu in the bottom right corner. The text stops following the cursor and stays in view, so changes can be seen as they're made. The menu and the chat never compete for the keyboard: opening the menu takes it from the chat, and typing gives it back and closes the menu.
 
 ## Voice and length
 

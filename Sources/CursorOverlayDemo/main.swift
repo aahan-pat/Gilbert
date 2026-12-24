@@ -3,17 +3,23 @@ import Assistant
 import CursorOverlay
 import PromptBox
 import SelectedText
+import SettingsMenu
 
 /// The Resources folder: images are in img, fonts are in font.
 let resources = (Bundle.module.resourceURL ?? Bundle.module.bundleURL)
     .appending(path: "Resources")
+/// Where Gilbert keeps its own files.
+let support = URL.applicationSupportDirectory.appending(path: "Gilbert")
 
-/// A tiny menu bar app for trying the overlay on its own.
+/// The menu bar app that connects the cat, the textbox, Claude and the settings.
 @MainActor
 final class DemoApp: NSObject, NSApplicationDelegate {
     private let overlay = CursorOverlay()
-    private let promptBox = DemoApp.makePromptBox()
-    private let assistant: any Assistant = DemoApp.makeAssistant()
+    private let promptBox: PromptBox
+    private let assistant: ClaudeCode
+    private let store: SettingsStore
+    private let settingsMenu: SettingsMenu
+    private var settings: Settings { store.settings }
     private var answering: Task<Void, Never>?
     /// Goes with the next question.
     private var highlight: Highlight?
@@ -22,21 +28,37 @@ final class DemoApp: NSObject, NSApplicationDelegate {
     /// Stopping, resetting and preparing happen in order, before the next question is sent.
     private var upkeep: Task<Void, Never>?
     private var quitSignals: [any DispatchSourceSignal] = []
-    private var hotKey: HotKey?
+    private var hotKeys: [KeySetting: HotKey] = [:]
+    private var isRestoringKey = false
+    private let image = NSImage(
+        contentsOf: resources.appending(path: "img/\(ImageSettings.imageFile)"))
     private var statusItem: NSStatusItem?
+    private let promptItem = NSMenuItem(
+        title: "Open Textbox", action: #selector(togglePromptBox), keyEquivalent: "")
     private let toggleItem = NSMenuItem(
-        title: "Hide Overlay", action: #selector(toggleOverlay), keyEquivalent: "")
+        title: "Hide Cat", action: #selector(toggleImage), keyEquivalent: "")
+
+    override init() {
+        let fonts = PromptBox.loadFonts(from: resources.appending(path: "font"))
+        store = SettingsStore(
+            defaults: .fromConfig, file: support.appending(path: "Settings.json"))
+        store.fonts = fonts
+        settingsMenu = SettingsMenu(store: store)
+        promptBox = PromptBox(configuration: store.settings.promptBox)
+        assistant = ClaudeCode(configuration: store.settings.claude)
+        super.init()
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let menu = NSMenu()
-        let promptItem = NSMenuItem(
-            title: "Open Textbox", action: #selector(togglePromptBox),
-            keyEquivalent: TextSettings.shortcutKey.lowercased())
-        promptItem.keyEquivalentModifierMask = TextSettings.shortcutModifiers
         promptItem.target = self
         menu.addItem(promptItem)
         toggleItem.target = self
         menu.addItem(toggleItem)
+        let settingsItem = NSMenuItem(
+            title: "Settings...", action: #selector(openSettings), keyEquivalent: "")
+        settingsItem.target = self
+        menu.addItem(settingsItem)
         menu.addItem(.separator())
         menu.addItem(
             NSMenuItem(
@@ -48,8 +70,12 @@ final class DemoApp: NSObject, NSApplicationDelegate {
         item.menu = menu
         statusItem = item
 
-        setUpOverlay()
+        if image == nil { print("Can't use \(ImageSettings.imageFile), showing a dot.") }
         setUpPromptBox()
+        setUpSettings()
+        applyLook()
+        overlay.start()
+        registerKeys()
         setUpHighlights()
         quitCleanlyOnSignals()
         print("Cursor overlay is running. Press Control-C here to quit.")
@@ -76,61 +102,6 @@ final class DemoApp: NSObject, NSApplicationDelegate {
         }
     }
 
-    private static func makeAssistant() -> any Assistant {
-        var configuration = ClaudeCode.Configuration()
-        configuration.locations = AssistantSettings.claudeLocations
-        configuration.model = AssistantSettings.model
-        configuration.effort = AssistantSettings.effort
-        configuration.instructions = AssistantSettings.instructions
-        configuration.idleTime = .seconds(AssistantSettings.quietMinutes * 60)
-        return ClaudeCode(configuration: configuration)
-    }
-
-    private func setUpOverlay() {
-        var configuration = CursorOverlay.Configuration()
-        configuration.offset = CGSize(
-            width: ImageSettings.distanceRight, height: ImageSettings.distanceBelow)
-        configuration.stiffness = ImageSettings.chaseSpeed
-        configuration.damping = ImageSettings.wobbleControl
-
-        let url = resources.appending(path: "img/\(ImageSettings.imageFile)")
-        if let image = NSImage(contentsOf: url) {
-            configuration.image = image
-            configuration.size = ImageSettings.imageSize
-            configuration.scale = ImageSettings.imageScale
-            configuration.isPixelArt = ImageSettings.isPixelArt
-            print("Using your image: \(ImageSettings.imageFile)")
-        } else {
-            print(
-                "No usable image at Sources/CursorOverlayDemo/Resources/img/\(ImageSettings.imageFile),",
-                "showing a dot.")
-        }
-        overlay.configuration = configuration
-        overlay.start()
-    }
-
-    private static func makePromptBox() -> PromptBox {
-        PromptBox.loadFonts(from: resources.appending(path: "font"))
-        var configuration = PromptBox.Configuration()
-        configuration.fontName = TextSettings.fontName
-        configuration.fontSize = TextSettings.fontSize
-        configuration.lineHeight = TextSettings.lineHeight
-        configuration.textWidth = TextSettings.textWidth
-        configuration.maxLines = TextSettings.maxLines
-        configuration.darkModeColor = TextSettings.textColorInDarkMode
-        configuration.lightModeColor = TextSettings.textColorInLightMode
-        configuration.darkModeAccentColor = TextSettings.accentColorInDarkMode
-        configuration.lightModeAccentColor = TextSettings.accentColorInLightMode
-        configuration.dimmedOpacity = TextSettings.dimmedOpacity
-        configuration.questionMarker = TextSettings.questionMarker
-        configuration.answerMarker = TextSettings.answerMarker
-        configuration.attachmentMarker = TextSettings.highlightMarker
-        configuration.waitingMarkers = TextSettings.waitingMarkers
-        configuration.glowStrength = TextSettings.glowStrength
-        configuration.waitingWords = TextSettings.waitingWords
-        return PromptBox(configuration: configuration)
-    }
-
     private func setUpPromptBox() {
         promptBox.onSubmit = { [weak self] question in self?.ask(question) }
         promptBox.onStop = { [weak self] in self?.stopAnswering() }
@@ -145,28 +116,130 @@ final class DemoApp: NSObject, NSApplicationDelegate {
             if promptBox.isVisible { afterUpkeep { await $0.prepare() } }
         }
 
-        if TextSettings.followsCursor {
-            overlay.onMove = { [weak self] cursor in
-                guard let self, promptBox.isVisible else { return }
-                promptBox.move(textStart: textStart(forCursor: cursor))
-            }
+        overlay.onMove = { [weak self] cursor in
+            guard let self, promptBox.isVisible, promptBox.isFollowing else { return }
+            promptBox.move(textStart: textStart(forCursor: cursor))
         }
-        promptBox.onHide = { [weak self] in self?.overlay.staysAwake = false }
-
-        hotKey = HotKey(key: TextSettings.shortcutKey, modifiers: TextSettings.shortcutModifiers) {
-            [weak self] in self?.togglePromptBox()
-        }
-        if hotKey == nil {
-            print(
-                "Can't use \(shortcutName). Another app or copy of Gilbert may be using it,",
-                "or it isn't a letter or number with Control, Option or Command.")
-        } else {
-            print("Press \(shortcutName) to open the textbox.")
+        promptBox.onHide = { [weak self] in
+            guard let self else { return }
+            overlay.staysAwake = false
+            if !settingsMenu.isFocused { settingsMenu.close(.left) }
         }
     }
 
+    // MARK: - Settings
+
+    private func setUpSettings() {
+        promptBox.onOpenSettings = { [weak self] in self?.openSettings() }
+        promptBox.onType = { [weak self] in self?.settingsMenu.close(.left) }
+        settingsMenu.shouldStayOpen = { [weak self] in self?.promptBox.isFocused ?? false }
+        settingsMenu.onClose = { [weak self] in self?.closedSettings($0) }
+        store.onChange = { [weak self] old in
+            guard let self else { return }
+            applyLook()
+            changeKeys(from: old)
+        }
+        // The keys in use have to be let go, or pressing one couldn't be recorded.
+        store.onRecording = { [weak self] in
+            guard let self else { return }
+            if store.isRecording { releaseKeys() } else { registerKeys() }
+        }
+    }
+
+    /// Shows the menu, with the textbox left in place to show changes as they're made.
+    @objc private func openSettings() {
+        let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) }
+        guard let area = (screen ?? NSScreen.main)?.visibleFrame else { return }
+        promptBox.isPinned = true
+        promptBox.isFollowing = false
+        settingsMenu.open(in: area)
+        promptBox.moveAside(from: settingsMenu.frame)
+    }
+
+    private func closedSettings(_ ending: SettingsMenu.Ending) {
+        promptBox.isPinned = false
+        follow()
+        let configuration = settings.claude
+        afterUpkeep { await $0.configure(configuration) }
+        if promptBox.isVisible { afterUpkeep { await $0.prepare() } }
+
+        switch ending {
+        case .done:
+            if promptBox.isVisible { promptBox.focus() }
+        case .typed(let key):
+            if promptBox.isVisible { promptBox.focus() } else { togglePromptBox() }
+            promptBox.type(key)
+        case .left:
+            if !promptBox.isFocused, !promptBox.hasConversation { promptBox.hide() }
+        }
+    }
+
+    /// Updates the cat and the text to match the settings.
+    private func applyLook() {
+        overlay.configuration = settings.overlay(image: image)
+        promptBox.configuration = settings.promptBox
+        toggleItem.title = settings.showsImage ? "Hide Cat" : "Show Cat"
+        if settingsMenu.isOpen { promptBox.moveAside(from: settingsMenu.frame) }
+    }
+
+    // MARK: - Keys that work in every app
+
+    private typealias KeySetting = WritableKeyPath<Settings, String>
+
+    private func registerKeys() {
+        register(\.shortcut, for: promptItem, "open the textbox") { [weak self] in
+            self?.togglePromptBox()
+        }
+        register(\.catKey, for: toggleItem, "show or hide the cat") { [weak self] in
+            self?.toggleImage()
+        }
+    }
+
+    private func register(
+        _ setting: KeySetting, for item: NSMenuItem, _ purpose: String,
+        action: @escaping () -> Void
+    ) {
+        guard hotKeys[setting] == nil else { return }
+        guard let shortcut = Shortcut(settings[keyPath: setting]) else {
+            return print("\"\(settings[keyPath: setting])\" isn't a key Gilbert can use.")
+        }
+        item.keyEquivalent = shortcut.menuKey
+        item.keyEquivalentModifierMask = shortcut.modifiers
+        hotKeys[setting] = HotKey(shortcut, action: action)
+        if hotKeys[setting] == nil {
+            print("Can't use \(shortcut.name). Another app or copy of Gilbert may be using it.")
+        } else {
+            print("Press \(shortcut.name) to \(purpose).")
+        }
+    }
+
+    private func releaseKeys() {
+        hotKeys.values.forEach { $0.unregister() }
+        hotKeys = [:]
+    }
+
+    /// Starts using changed keys. Goes back to the old one if another app has the new one.
+    private func changeKeys(from old: Settings) {
+        let changed = [\.shortcut, \.catKey].filter { (setting: KeySetting) in
+            settings[keyPath: setting] != old[keyPath: setting]
+        }
+        guard !changed.isEmpty, !isRestoringKey else { return }
+        releaseKeys()
+        registerKeys()
+        for setting in changed where hotKeys[setting] == nil {
+            let text = settings[keyPath: setting]
+            isRestoringKey = true
+            store.settings[keyPath: setting] = old[keyPath: setting]
+            isRestoringKey = false
+            store.shortcutProblem = "\(Shortcut(text)?.name ?? text) is already used"
+        }
+        registerKeys()
+    }
+
+    // MARK: - Asking
+
     private func setUpHighlights() {
-        guard AssistantSettings.usesHighlightedText, !SelectionReader.isAllowed else { return }
+        guard settings.usesHighlightedText, !SelectionReader.isAllowed else { return }
         SelectionReader.askForPermission()
         print(
             "To use highlighted text, add \(SelectionReader.permissionHolder) to",
@@ -177,13 +250,13 @@ final class DemoApp: NSObject, NSApplicationDelegate {
     /// Notes what's highlighted, to go with the next question. Call this before the
     /// textbox takes the keyboard.
     private func pickUpHighlight() {
-        guard AssistantSettings.usesHighlightedText, !promptBox.isAnswering else { return }
+        guard settings.usesHighlightedText, !promptBox.isAnswering else { return }
         let app = NSWorkspace.shared.frontmostApplication?.localizedName ?? "this app"
         promptBox.notice = nil
         var found: Highlight?
         switch SelectionReader.read() {
         case .text(let text):
-            found = Highlight(text, limit: AssistantSettings.highlightLimit)
+            found = Highlight(text, limit: settings.highlightLimit)
         case .nothing:
             print("No highlighted text found in \(app).")
         case .notAllowed:
@@ -217,7 +290,7 @@ final class DemoApp: NSObject, NSApplicationDelegate {
                 guard !Task.isCancelled else { return }
                 sentHighlight = nil  // It may not have arrived, so allow it again.
                 print("Claude isn't working: \(error.localizedDescription)")
-                promptBox.finishAnswer(note: AssistantSettings.errorMessage)
+                promptBox.finishAnswer(note: settings.errorMessage)
             }
         }
     }
@@ -228,20 +301,11 @@ final class DemoApp: NSObject, NSApplicationDelegate {
         afterUpkeep { await $0.stop() }
     }
 
-    private func afterUpkeep(_ work: @escaping @Sendable (any Assistant) async -> Void) {
+    private func afterUpkeep(_ work: @escaping @Sendable (ClaudeCode) async -> Void) {
         upkeep = Task { [assistant, upkeep] in
             await upkeep?.value
             await work(assistant)
         }
-    }
-
-    /// The shortcut in words, such as "Control-Option-G".
-    private var shortcutName: String {
-        let names: [(NSEvent.ModifierFlags, String)] = [
-            (.control, "Control"), (.option, "Option"), (.shift, "Shift"), (.command, "Command"),
-        ]
-        let held = names.filter { TextSettings.shortcutModifiers.contains($0.0) }.map(\.1)
-        return (held + [TextSettings.shortcutKey.uppercased()]).joined(separator: "-")
     }
 
     @objc private func togglePromptBox() {
@@ -252,12 +316,10 @@ final class DemoApp: NSObject, NSApplicationDelegate {
             promptBox.focus()
         } else {
             pickUpHighlight()
-            let follow = TextSettings.followsCursor && overlay.isRunning
             promptBox.show(
-                textStart: textStart(
-                    forCursor: follow ? overlay.trailingPoint : NSEvent.mouseLocation),
-                following: follow)
-            overlay.staysAwake = follow
+                textStart: textStart(forCursor: overlay.trailingPoint),
+                following: settings.followsCursor)
+            follow()
             afterUpkeep { await $0.prepare() }
         }
     }
@@ -269,9 +331,14 @@ final class DemoApp: NSObject, NSApplicationDelegate {
         return CGPoint(x: image.minX, y: cursor.y + (cursor.y - image.maxY))
     }
 
-    @objc private func toggleOverlay() {
-        if overlay.isRunning { overlay.stop() } else { overlay.start() }
-        toggleItem.title = overlay.isRunning ? "Hide Overlay" : "Show Overlay"
+    /// Keeps the text beside the cursor, if that's turned on and there is any.
+    private func follow() {
+        promptBox.isFollowing = settings.followsCursor && !settingsMenu.isOpen
+        overlay.staysAwake = promptBox.isFollowing && promptBox.isVisible
+    }
+
+    @objc private func toggleImage() {
+        store.settings.showsImage.toggle()
     }
 }
 

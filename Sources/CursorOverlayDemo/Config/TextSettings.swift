@@ -2,8 +2,8 @@ import AppKit
 
 /// Settings for the textbox and the shortcut that opens it.
 ///
-/// To change something: edit a value, save, then quit and run
-/// `swift run CursorOverlayDemo` again. Sizes and distances are in points;
+/// These are the starting values. Anything changed in the /settings menu is used instead.
+/// To change one here: edit it, save, then quit and run `swift run CursorOverlayDemo` again. Sizes and distances are in points;
 /// a Retina screen has 2 pixels per point.
 @MainActor
 enum TextSettings {
@@ -34,13 +34,13 @@ enum TextSettings {
 
     // MARK: - Colors
 
-    static let textColorInDarkMode = NSColor.white
-    static let textColorInLightMode = NSColor(white: 0.1, alpha: 1)
-    /// Used for the answer marker, the waiting animation and notes such as "Stopped".
-    /// Red, green and blue go from 0 to 1. The dark mode pink matches the cat's nose;
-    /// light mode needs a deeper one to be readable.
-    static let accentColorInDarkMode = NSColor(red: 1, green: 0.71, blue: 0.75, alpha: 1)
-    static let accentColorInLightMode = NSColor(red: 0.8, green: 0.26, blue: 0.42, alpha: 1)
+    /// Red, green and blue go from 0 to 1.
+    static let textColor = NSColor.white
+    /// Used for the answer marker, the waiting animation, notes such as "Stopped" and the
+    /// settings menu. This pink matches the cat's nose.
+    static let accentColor = NSColor(red: 1, green: 0.71, blue: 0.75, alpha: 1)
+    /// Used for commands such as /new and /settings while you type them.
+    static let commandColor = NSColor(red: 0.36, green: 0.7, blue: 1, alpha: 1)
     /// How visible sent questions and hints are, from 0 (hidden) to 1 (like answers).
     static let dimmedOpacity = 0.55
     /// Strength of the soft glow that keeps text readable, from 0 (off) to 1.
@@ -59,10 +59,21 @@ enum TextSettings {
     /// One of these is picked for each question. Keep them short so the line fits.
     static let waitingWords = ["Thinking", "Pondering", "Purring", "Stretching", "Pawing"]
 
-    // MARK: - Keyboard shortcut
+    // MARK: - Keys
 
-    /// One letter or number, pressed together with the keys below.
-    static let shortcutKey: Character = "g"
-    /// Any of .control, .option, .command and .shift.
-    static let shortcutModifiers: NSEvent.ModifierFlags = [.control, .option]
+    /// Opens and hides the textbox from any app. Write keys like "option+tab": any of
+    /// control, option, command and shift, then a letter, a number, a symbol, or one of
+    /// return, tab, space, escape and delete. This key and the next need control, option or
+    /// command.
+    static let shortcut = "option+tab"
+    /// Shows and hides the cat from any app.
+    static let catKey = "option+`"
+
+    /// These work while the textbox has the keyboard. Return, tab and escape can be used on
+    /// their own.
+    static let sendKey = "return"
+    /// Stops an answer, or closes the textbox.
+    static let closeKey = "escape"
+    static let newKey = "command+n"
+    static let settingsKey = "command+,"
 }

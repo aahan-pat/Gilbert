@@ -4,10 +4,9 @@ import AppKit
 @MainActor
 final class StatusLine {
     let view: PixelTextView
-    private let style: TextStyle
-    private let words: [String]
+    private var style: TextStyle
+    private var words: [String]
     private var word = ""
-    private var dark = true
     private var started = Date()
     private var frame = 0
     private var timer: Timer?
@@ -20,9 +19,14 @@ final class StatusLine {
         view.isHidden = true
     }
 
-    func start(dark: Bool) {
+    func use(style: TextStyle, words: [String]) {
+        self.style = style
+        self.words = words
+        if timer != nil { draw() }
+    }
+
+    func start() {
         stop()
-        self.dark = dark
         word = words.randomElement() ?? "Thinking"
         started = Date()
         frame = 0
@@ -51,19 +55,21 @@ final class StatusLine {
             still || marks.isEmpty ? style.configuration.answerMarker : marks[frame % marks.count]
         view.show(Self.text(
             mark: mark, word: word, seconds: Int(Date().timeIntervalSince(started)),
-            style: style, dark: dark))
+            style: style))
     }
 
     static func text(
-        mark: String, word: String, seconds: Int, style: TextStyle, dark: Bool
+        mark: String, word: String, seconds: Int, style: TextStyle
     ) -> NSAttributedString {
-        var attributes = style.attributes(dark: dark)
+        var attributes = style.attributes
         attributes[.paragraphStyle] = style.markedParagraph
-        attributes[.foregroundColor] = style.accent(dark: dark)
+        attributes[.foregroundColor] = style.accent
         let text = NSMutableAttributedString(
             string: "\(mark)\t\(word)...", attributes: attributes)
-        attributes[.foregroundColor] = style.dimmed(dark: dark)
-        text.append(NSAttributedString(string: " \(seconds)s esc to stop", attributes: attributes))
+        attributes[.foregroundColor] = style.dimmed
+        let key = style.configuration.keys.close?.text
+        let hint = key.map { " \($0 == "escape" ? "esc" : $0) to stop" } ?? ""
+        text.append(NSAttributedString(string: " \(seconds)s\(hint)", attributes: attributes))
         return text
     }
 }

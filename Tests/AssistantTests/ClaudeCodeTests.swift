@@ -101,6 +101,24 @@ private struct Setup {
     await setup.cleanUp()
 }
 
+@Test func newSettingsApplyFromTheNextQuestionInTheSameConversation() async throws {
+    let setup = try Setup()
+    _ = try await setup.answer("one")
+    var configuration = ClaudeCode.Configuration()
+    configuration.locations = [setup.root.appending(path: "claude").path]
+    configuration.model = "opus"
+    await setup.assistant.configure(configuration)
+    await setup.assistant.configure(configuration)
+    #expect(setup.lines("starts").count == 1)
+    #expect(try await setup.answer("two") == "Hello there")
+    #expect(try await setup.answer("three") == "Hello there")
+    let starts = setup.lines("starts")
+    #expect(starts.count == 2)
+    #expect(starts.last?.contains("--model opus") == true)
+    #expect(starts.last?.contains("--resume") == true)
+    await setup.cleanUp()
+}
+
 @Test func resumesAfterACrash() async throws {
     let setup = try Setup()
     await #expect(throws: AssistantError.unexpected("Claude Code ended early.")) {

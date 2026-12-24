@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import Testing
 
 @testable import PromptBox
@@ -185,6 +186,42 @@ private let area = NSRect(x: 0, y: 0, width: 1500, height: 900)
     #expect(removed == 3)  // The app must know, or it would still send the text.
 }
 
+@MainActor @Test func changingTheLookKeepsTheConversation() throws {
+    let box = makeBox()
+    box.attachment = "text"
+    submit("hello", to: box)
+    for piece in ["\nHi ", "there.\n\n", "Bye."] { box.appendAnswer(piece) }
+    box.finishAnswer(note: "Stopped")
+    box.textView.insertText("typing", replacementRange: NSRange(location: NSNotFound, length: 0))
+    let text = box.transcript.view.string
+
+    box.configuration.fontSize = 30
+    box.configuration.textWidth = 200
+    #expect(box.transcript.view.string == text)
+    #expect(box.transcript.latestAnswer == "Hi there.\n\nBye.")
+    #expect(box.textView.string == "typing")
+    #expect(box.panel.frame.width == box.width && box.width < 230)
+    for view in [box.transcript.view, box.textView] {
+        let font = view.textStorage?.attribute(.font, at: 0, effectiveRange: nil) as? NSFont
+        #expect(font?.pointSize == 30)
+    }
+    box.configuration.answerMarker = "@"
+    #expect(box.transcript.view.string.contains("@\tHi there."))
+}
+
+@MainActor @Test func settingsIsACommandAndNotAQuestion() {
+    let box = makeBox()
+    var questions = 0
+    var opened = 0
+    var typed = 0
+    box.onSubmit = { _ in questions += 1 }
+    box.onOpenSettings = { opened += 1 }
+    box.onType = { typed += 1 }
+    submit("/settings", to: box)
+    #expect(opened == 1 && questions == 0 && typed == 1)
+    #expect(box.textView.string.isEmpty && !box.hasConversation)
+}
+
 @MainActor @Test func longAnswersScrollAndKeepTheReadersPlace() {
     let box = makeBox()
     submit("hello", to: box)
@@ -223,21 +260,117 @@ private let area = NSRect(x: 0, y: 0, width: 1500, height: 900)
 @MainActor @Test func usesTheConfiguredColorsAndMarkers() {
     _ = NSApplication.shared
     var configuration = PromptBox.Configuration()
-    configuration.darkModeAccentColor = .green
-    configuration.lightModeAccentColor = .blue
+    configuration.accentColor = .green
     configuration.questionMarker = "Q:"
     configuration.answerMarker = "A:"
     configuration.waitingMarkers = []
-    for (dark, accent) in [(true, NSColor.green), (false, NSColor.blue)] {
-        let box = PromptBox(configuration: configuration)
-        box.applyColors(dark: dark)
-        box.place(textStart: NSPoint(x: 500, y: 300), within: area)
-        submit("hello", to: box)
-        box.appendAnswer("Hi")
-        let text = box.transcript.view.string as NSString
-        #expect(text == "Q:\thello\nA:\tHi")
-        let color = box.transcript.view.textStorage?.attribute(
-            .foregroundColor, at: text.range(of: "A:").location, effectiveRange: nil)
-        #expect(color as? NSColor == accent)
+    let box = PromptBox(configuration: configuration)
+    box.place(textStart: NSPoint(x: 500, y: 300), within: area)
+    submit("hello", to: box)
+    box.appendAnswer("Hi")
+    let text = box.transcript.view.string as NSString
+    #expect(text == "Q:\thello\nA:\tHi")
+    let color = box.transcript.view.textStorage?.attribute(
+        .foregroundColor, at: text.range(of: "A:").location, effectiveRange: nil)
+    #expect(color as? NSColor == .green)
+}
+
+@MainActor @Test func commandsHaveTheirOwnColorWhileTyped() {
+    _ = NSApplication.shared
+    var configuration = PromptBox.Configuration()
+    configuration.textColor = .white
+    configuration.commandColor = .blue
+    let box = PromptBox(configuration: configuration)
+    box.place(textStart: NSPoint(x: 500, y: 300), within: area)
+
+    /// The color of all the typed text, or nil if it's mixed.
+    func color(typing text: String) -> NSColor? {
+        for letter in text {
+            box.textView.insertText(
+                String(letter), replacementRange: NSRange(location: NSNotFound, length: 0))
+        }
+        var range = NSRange()
+        let all = NSRange(location: 0, length: box.textView.string.utf16.count)
+        let color = box.textView.textStorage?.attribute(
+            .foregroundColor, at: 0, longestEffectiveRange: &range, in: all)
+        return range == all ? color as? NSColor : nil
     }
+    #expect(color(typing: "/setting") == .white)
+    #expect(color(typing: "s") == .blue)
+    #expect(color(typing: " please") == .white)
+    box.textView.selectAll(nil)
+    #expect(color(typing: "/NEW") == .blue)
+    box.configuration.commandColor = .green
+    #expect(color(typing: " ") == .green)
+
+    box.textView.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+    #expect(box.textView.string.isEmpty)
+    #expect(color(typing: "hello") == .white)
+}
+
+@MainActor @Test func glowContrastsWithTheText() {
+    func glow(_ color: NSColor) -> NSColor? {
+        var configuration = PromptBox.Configuration()
+        configuration.textColor = color
+        return (TextStyle(configuration).attributes[.shadow] as? NSShadow)?.shadowColor
+    }
+    #expect(glow(.white)?.isBright == false)
+    #expect(glow(.black)?.isBright == true)
+}
+
+@MainActor private func press(
+    _ characters: String, code: Int, _ modifiers: NSEvent.ModifierFlags = [], in box: PromptBox
+) {
+    let event = NSEvent.keyEvent(
+        with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0,
+        windowNumber: box.panel.windowNumber, context: nil, characters: characters,
+        charactersIgnoringModifiers: characters, isARepeat: false, keyCode: UInt16(code))!
+    // As macOS does it: keys with Command go this way first.
+    if modifiers.contains(.command), box.panel.performKeyEquivalent(with: event) { return }
+    box.panel.sendEvent(event)
+}
+
+@MainActor @Test func keysCanBeChanged() throws {
+    _ = NSApplication.shared
+    let screen = try #require(NSScreen.screens.first).visibleFrame
+    let box = PromptBox()
+    var questions: [String] = []
+    var (stops, ends, opened) = (0, 0, 0)
+    box.onSubmit = { questions.append($0) }
+    box.onStop = { stops += 1 }
+    box.onEnd = { ends += 1 }
+    box.onOpenSettings = { opened += 1 }
+    box.show(textStart: NSPoint(x: screen.midX, y: screen.midY))
+    defer { box.close() }
+    func type(_ text: String) {
+        box.textView.insertText(
+            text, replacementRange: NSRange(location: NSNotFound, length: 0))
+    }
+
+    type("one")
+    press("\r", code: kVK_Return, in: box)
+    #expect(questions == ["one"])
+    press("\u{1B}", code: kVK_Escape, in: box)
+    #expect(stops == 1 && box.isVisible)
+
+    box.configuration.keys.send = Shortcut("command+return")
+    box.configuration.keys.close = Shortcut("control+w")
+    box.configuration.keys.newConversation = Shortcut("command+n")
+    box.configuration.keys.settings = Shortcut("command+,")
+    type("two")
+    press("\r", code: kVK_Return, in: box)
+    type("lines")
+    #expect(questions == ["one"] && box.textView.string == "two\nlines")
+    press("\r", code: kVK_Return, .command, in: box)
+    #expect(questions == ["one", "two\nlines"] && box.isAnswering)
+
+    press("\u{1B}", code: kVK_Escape, in: box)
+    #expect(box.isAnswering && stops == 1)
+    press(",", code: kVK_ANSI_Comma, .command, in: box)
+    #expect(opened == 1)
+    press("n", code: kVK_ANSI_N, .command, in: box)
+    #expect(ends == 1 && !box.isAnswering && !box.hasConversation && box.isVisible)
+    #expect(box.panel.firstResponder === box.textView)
+    press("w", code: kVK_ANSI_W, .control, in: box)
+    #expect(!box.isVisible)
 }

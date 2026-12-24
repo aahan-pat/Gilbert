@@ -13,11 +13,13 @@ extension PromptBox {
         public var textWidth = 300.0
         /// How many lines are shown before the text starts to scroll.
         public var maxLines = 8
-        public var darkModeColor = NSColor.white
-        public var lightModeColor = NSColor(white: 0.1, alpha: 1)
+        public var textColor = NSColor.white
         /// Used for the answer marker, the waiting animation and notes.
-        public var darkModeAccentColor = NSColor.systemPink
-        public var lightModeAccentColor = NSColor.systemPink
+        public var accentColor = NSColor.systemPink
+        /// Used for commands such as /new while they're being typed.
+        public var commandColor = NSColor.systemBlue
+        /// The keys that control the textbox while it has the keyboard.
+        public var keys = Keys()
         /// How visible sent questions and hints are, from 0 (hidden) to 1 (like answers).
         public var dimmedOpacity = 0.55
         /// Shown in front of questions and the line being typed.
@@ -36,13 +38,34 @@ extension PromptBox {
         public init() {}
     }
 
+    /// A key that isn't set can't be used. Typing /new, /exit and /settings always works.
+    public struct Keys {
+        public var send = Shortcut("return")
+        /// Stops an answer, or closes the textbox.
+        public var close = Shortcut("escape")
+        public var newConversation: Shortcut?
+        public var settings: Shortcut?
+
+        public init() {}
+    }
+
     /// Makes every .ttf and .otf file in a folder available to this app by name.
-    public static func loadFonts(from folder: URL) {
+    /// Returns one PostScript name for each: the regular style if it has several.
+    @discardableResult
+    public static func loadFonts(from folder: URL) -> [String] {
         let files = try? FileManager.default.contentsOfDirectory(
             at: folder, includingPropertiesForKeys: nil)
-        for file in files ?? [] where ["ttf", "otf"].contains(file.pathExtension.lowercased()) {
-            CTFontManagerRegisterFontsForURL(file as CFURL, .process, nil)
+        let fonts = (files ?? []).filter {
+            ["ttf", "otf"].contains($0.pathExtension.lowercased())
         }
+        return fonts.compactMap { file -> String? in
+            CTFontManagerRegisterFontsForURL(file as CFURL, .process, nil)
+            let found = CTFontManagerCreateFontDescriptorsFromURL(file as CFURL)
+            let names = (found as? [CTFontDescriptor] ?? []).compactMap {
+                CTFontDescriptorCopyAttribute($0, kCTFontNameAttribute) as? String
+            }
+            return names.first { $0.hasSuffix("-Regular") } ?? names.first
+        }.sorted()
     }
 }
 
@@ -101,14 +124,10 @@ struct TextStyle {
     var caretHeight: Double { font.capHeight.rounded() + 4 }
     var caretTop: Double { baseline - font.capHeight.rounded() - 2 }
 
-    func accent(dark: Bool) -> NSColor {
-        dark ? configuration.darkModeAccentColor : configuration.lightModeAccentColor
-    }
+    var accent: NSColor { configuration.accentColor }
 
     /// For sent questions and hints.
-    func dimmed(dark: Bool) -> NSColor {
-        color(dark: dark).withAlphaComponent(configuration.dimmedOpacity)
-    }
+    var dimmed: NSColor { color.withAlphaComponent(configuration.dimmedOpacity) }
 
     /// Swaps typographic characters the font lacks for plain ones, so they don't appear
     /// in a mismatched font.
@@ -130,18 +149,17 @@ struct TextStyle {
         }
     }
 
-    func color(dark: Bool) -> NSColor {
-        dark ? configuration.darkModeColor : configuration.lightModeColor
-    }
+    var color: NSColor { configuration.textColor }
 
-    /// The glow is the opposite shade, so text stays readable over a mismatched window.
-    func attributes(dark: Bool) -> [NSAttributedString.Key: Any] {
+    /// The glow is dark behind bright text and the other way around, so text stays readable
+    /// over any window.
+    var attributes: [NSAttributedString.Key: Any] {
         let glow = NSShadow()
         glow.shadowBlurRadius = 3
         glow.shadowOffset = .zero
-        glow.shadowColor = color(dark: !dark).withAlphaComponent(configuration.glowStrength)
+        glow.shadowColor = NSColor(white: color.isBright ? 0.1 : 1, alpha: configuration.glowStrength)
         return [
-            .font: font, .foregroundColor: color(dark: dark), .paragraphStyle: paragraph,
+            .font: font, .foregroundColor: color, .paragraphStyle: paragraph,
             .shadow: glow,
         ]
     }
