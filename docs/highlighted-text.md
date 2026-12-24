@@ -4,7 +4,7 @@ When it works, the text you highlighted appears above the line you type on as so
 
 ## 1. Find out which app needs permission
 
-macOS gives the permission to **the app you start Gilbert from**, not to Gilbert. If you type `swift run CursorOverlayDemo` in Terminal, that's Terminal. If you use another terminal app, or the terminal inside VS Code, it's that app.
+macOS gives the permission to **the app you start Gilbert from**, not to Gilbert. If you type `swift run Gilbert` in Terminal, that's Terminal. If you use another terminal app, or the terminal inside VS Code, it's that app.
 
 If the permission is missing, Gilbert names the right app in the terminal when it starts:
 

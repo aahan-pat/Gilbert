@@ -24,6 +24,17 @@ Each folder in `Sources` is a separate module, and folders inside a module only 
 
 ```text
 Sources/
+├── Gilbert/                        # the app, which connects the modules
+│   ├── main.swift                  # starts the app
+│   ├── App/
+│   │   ├── GilbertApp.swift        # start reading here: connects everything
+│   │   ├── MenuBar.swift           # the menu bar icon and its menu
+│   │   └── GlobalKeys.swift        # the keys that work in every app
+│   ├── Chat/
+│   │   ├── Chat.swift              # passes questions and answers between textbox and Claude
+│   │   └── Highlights.swift        # adds highlighted text to a question
+│   ├── Config/                     # starting values, and handing settings to each module
+│   └── Resources/                  # images and fonts
 ├── Assistant/                      # gets answers
 │   ├── Assistant.swift             # what any answer source must do
 │   ├── AssistantError.swift        # the reasons Claude might not be working
@@ -34,30 +45,29 @@ Sources/
 │       ├── ChildProcess.swift      # runs a program and passes lines to and from it
 │       └── SavedConversations.swift # deletes saved conversations when they're closed
 ├── PromptBox/                      # the textbox
-│   ├── PromptBox.swift             # typing, layout, scrolling and focus
-│   ├── Conversation/               # past questions and answers, the waiting line
-│   ├── Text/                       # font, colors, text views, typing cursor
+│   ├── PromptBox.swift             # opening, closing and the conversation
+│   ├── PromptBox+Drawing.swift     # colors, markers, the lines above the typing line
+│   ├── PromptBox+Layout.swift      # where everything goes
+│   ├── PromptBox+Scrolling.swift   # scrolling and the typing cursor
+│   ├── PromptBox+Keyboard.swift    # what keys do, and focus
+│   ├── Configuration.swift         # everything that can be changed about it
+│   ├── Conversation/               # past questions and answers, commands, the waiting line
+│   ├── Text/                       # fonts, colors, text views
 │   ├── Windows/                    # the see-through windows
-│   └── Keyboard/                   # the shortcut
+│   └── Keyboard/                   # keyboard shortcuts
 ├── CursorOverlay/                  # the image that follows the cursor
-│   ├── CursorOverlay.swift         # settings, frame loop
+│   ├── CursorOverlay.swift         # windows and the frame loop
+│   ├── Configuration.swift         # image, size, distance and movement
 │   ├── Drawing/                    # image, dot and window
 │   └── Movement/                   # the spring
 ├── SelectedText/                   # reads highlighted text from other apps
-├── SettingsMenu/                   # the /settings menu
-│   ├── Settings.swift              # every setting, grouped by page
-│   ├── SettingsStore.swift         # loads and saves changes
-│   ├── SettingsMenu.swift          # opening, closing, recording a key
-│   ├── KeyAction.swift             # what has a key, and which keys can't be used
-│   ├── SettingsPanel.swift         # which keys go to the menu or the chat
-│   ├── SettingsView.swift          # title, tabs and reset
-│   ├── Pages/                      # what's on each tab
-│   └── Controls/                   # switches, steppers, color rows
-└── CursorOverlayDemo/              # the app that connects the modules
-    ├── main.swift
-    ├── Config/                     # starting values
-    ├── Settings/                   # turns settings into each module's configuration
-    └── Resources/                  # images and fonts
+└── SettingsMenu/                   # the /settings menu
+    ├── SettingsMenu.swift          # opening, closing, recording a key
+    ├── SettingsPanel.swift         # which keys go to the menu or the chat
+    ├── SettingsView.swift          # title, tabs and reset
+    ├── Model/                      # every setting, saving them, and which keys are allowed
+    ├── Pages/                      # one file for each tab
+    └── Controls/                   # one file for each kind of button, switch or field
 ```
 
 To add a file, put it in the folder that fits; `Package.swift` only changes for a new module. Tests are in `Tests`, with one folder per module.
@@ -77,11 +87,11 @@ public protocol Assistant: Sendable {
 }
 ```
 
-`PromptBox` and `Assistant` don't know about each other; the host app connects them. An API-key version can replace `ClaudeCode` later without touching anything else.
+`PromptBox` and `Assistant` don't know about each other; `Chat` connects them. An API-key version can replace `ClaudeCode` later. Outside `Assistant`, only `Chat.swift` and `Configurations.swift` would change.
 
 ```text
-PromptBox ──question──▶ host app ──▶ Assistant ──▶ claude (separate process)
-PromptBox ◀──text────── host app ◀── Assistant ◀── JSON lines
+PromptBox ──question──▶ Chat ──▶ Assistant ──▶ claude (separate process)
+PromptBox ◀──text────── Chat ◀── Assistant ◀── JSON lines
 ```
 
 ## Starting Claude Code
@@ -112,7 +122,7 @@ Don't use `--bare`. It starts with less, but requires an API key.
 
 **Details that matter when starting it:**
 
-- **Use the full path**, `~/.local/bin/claude`. Apps opened from Finder don't see the same command locations as Terminal. Make it a setting.
+- **Use the full path**, `~/.local/bin/claude`. Apps opened from Finder don't see the same command locations as Terminal. `claudeLocations` in `AssistantSettings.swift` lists where to look.
 - **Remove `ANTHROPIC_API_KEY`** and similar variables from its environment. If a key is present, Claude Code uses it and bills that account instead of the plan.
 - **Run it in an empty folder** of its own, not the project folder.
 - **Pass options as a list, never as one shell command.** Questions go through standard input, so quotes and symbols in them can't be misread as commands.
@@ -139,10 +149,10 @@ The reply is many lines:
 **To stop an answer**, send an interrupt:
 
 ```json
-{"type":"control_request","request_id":"1","request":{"subtype":"interrupt"}}
+{"type":"control_request","request_id":"stop","request":{"subtype":"interrupt"}}
 ```
 
-The answer stops and the conversation keeps working (**tested**). I didn't find this message described in the documentation pages we checked, so it could change. If no result arrives within a second, end the process and start a new conversation.
+The answer stops and the conversation keeps working (**tested**). I didn't find this message described in the documentation pages we checked, so it could change. If no result arrives within a second, Gilbert ends the process, and the next question resumes the conversation.
 
 **To finish**, close its input. It exits by itself (**tested**).
 
@@ -158,7 +168,6 @@ These come from a handful of short questions, so treat them as a rough guide.
 
 - Start the process when the textbox opens, so it's ready by the time the question is typed.
 - Close it after 10 minutes of quiet to free the memory. The next question resumes the conversation.
-- Text can arrive faster than it's worth redrawing. Collect it and update once per frame.
 - The error output is discarded. If nobody read it, a full buffer could freeze the process.
 
 ## Which model?
@@ -207,7 +216,7 @@ The textbox shows the same default message for all of these: `errorMessage` in `
 
 ## Settings
 
-`Settings` holds the values. The app fills in the defaults from `Config`, and `SettingsStore` saves only what differs from them, in `~/Library/Application Support/Gilbert/Settings.json`. So a default changed later still reaches everything that wasn't changed in the menu.
+`Settings` holds the values. `Configurations.swift` fills in the defaults from the other files in `Config`, and `SettingsStore` saves only what differs from them, in `~/Library/Application Support/Gilbert/Settings.json`. So a default changed later still reaches everything that wasn't changed in the menu.
 
 - **Applying changes.** The cat and text update at once. Changes for Claude apply when the menu closes, from the next question on, in the same conversation (**tested** with a stand-in for Claude Code).
 - **Keyboard.** While the menu is open, a typed letter closes it and goes to the chat. The exceptions are typing in one of the menu's own fields and recording a shortcut. Clicking another app closes the menu.

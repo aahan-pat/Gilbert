@@ -60,16 +60,12 @@ public final class SettingsStore: ObservableObject {
         }
     }
 
-    /// Settings that used to have another name.
-    private static let renamed = ["darkModeText": "textColor", "darkModeAccent": "accentColor"]
-
     /// Skips any saved value that no longer makes sense instead of losing them all.
     private static func load(_ file: URL, over defaults: Settings) -> Settings {
         guard let data = try? Data(contentsOf: file),
-            var saved = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+            let saved = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
             var values = dictionary(defaults)
         else { return defaults }
-        for (old, new) in renamed { saved[new] = saved[new] ?? saved.removeValue(forKey: old) }
         var settings = defaults
         for (name, value) in saved where values[name] != nil {
             let before = values[name]

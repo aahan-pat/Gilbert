@@ -31,10 +31,9 @@ import Testing
     try withFile { file in
         try FileManager.default.createDirectory(
             at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data(##"{"fontSize": "big", "old": 1, "model": "haiku", "darkModeAccent": "#8FE8A8"}"##.utf8).write(to: file)
+        try Data(#"{"fontSize": "big", "old": 1, "model": "haiku"}"#.utf8).write(to: file)
         let store = SettingsStore(defaults: Settings(), file: file)
         #expect(store.settings.model == "haiku")
-        #expect(store.settings.accentColor == "#8FE8A8")  // It used to have another name.
         #expect(store.settings.fontSize == Settings().fontSize)
 
         try Data("not json".utf8).write(to: file)

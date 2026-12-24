@@ -24,7 +24,7 @@ Questions count toward your plan's usual limits. After each answer, a small line
 ```sh
 git clone https://github.com/aahan-pat/Gilbert.git
 cd Gilbert
-swift run CursorOverlayDemo
+swift run Gilbert
 ```
 
 The first run takes longer because it builds everything. The cat then appears beside your cursor, and an icon appears in the menu bar. To quit, use that icon or press `Control + C` in Terminal.
@@ -69,7 +69,7 @@ Type `/settings` in the chat, or choose Settings from the menu bar icon. The men
 
 You can change the cat, text, colors, symbols, keys, Claude model and personality. Your changes are saved in `~/Library/Application Support/Gilbert`.
 
-The starting values, and a few settings that aren't in the menu, are in [`Sources/CursorOverlayDemo/Config`](Sources/CursorOverlayDemo/Config). Anything you've changed in the menu is used instead of the value there.
+The starting values, and a few settings that aren't in the menu, are in [`Sources/Gilbert/Config`](Sources/Gilbert/Config). Anything you've changed in the menu is used instead of the value there.
 
 | File | What's in it |
 |---|---|
@@ -77,7 +77,7 @@ The starting values, and a few settings that aren't in the menu, are in [`Source
 | `TextSettings.swift` | Font, colors, symbols and keys |
 | `AssistantSettings.swift` | Claude model, personality, highlighted text and the error message |
 
-To use your own image, put it in `Sources/CursorOverlayDemo/Resources/img` and set `imageFile` in `ImageSettings.swift`. To add a font, put it in `Sources/CursorOverlayDemo/Resources/font` and run Gilbert again. It then appears in the menu.
+To use your own image, put it in `Sources/Gilbert/Resources/img` and set `imageFile` in `ImageSettings.swift`. To add a font, put it in `Sources/Gilbert/Resources/font` and run Gilbert again. It then appears in the menu.
 
 ## Privacy
 
@@ -97,12 +97,12 @@ Gilbert is written in Swift with AppKit and has no third-party packages.
 
 | Folder in `Sources` | What it does |
 |---|---|
+| `Gilbert` | The app that puts the others together, with its starting settings |
 | `CursorOverlay` | Draws the image that follows the cursor |
-| `PromptBox` | The textbox, conversation and keyboard shortcut |
+| `PromptBox` | The textbox, conversation and keyboard shortcuts |
 | `Assistant` | Runs Claude Code and reads its answers |
 | `SelectedText` | Reads highlighted text from other apps |
 | `SettingsMenu` | The `/settings` menu, and saving your changes |
-| `CursorOverlayDemo` | The app that puts these together, with its starting settings |
 
 Inside each one, files are grouped into folders by what they do. The [structure section](docs/claude-technical.md#structure) shows them all.
 
@@ -118,9 +118,9 @@ If you only have the Command Line Tools and that fails, use:
 swift test -Xswiftc -plugin-path -Xswiftc /Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing
 ```
 
-The [`docs`](docs) folder has more: the [build plan](docs/claude-plan.md), [how it should feel](docs/claude-experience.md) and [how it works](docs/claude-technical.md).
+The [`docs`](docs) folder has more: the [build plan](docs/claude-plan.md), [how it should feel](docs/claude-experience.md), [how it works](docs/claude-technical.md) and [how the cat works](docs/cursor-overlay.md).
 
 ## Fonts
 
 - [m5x7](https://managore.itch.io/m5x7) by Daniel Linssen, CC0
-- [Tiny5](Sources/CursorOverlayDemo/Resources/font/Tiny5-OFL.txt) and [DotGothic16](Sources/CursorOverlayDemo/Resources/font/DotGothic16-OFL.txt), under the SIL Open Font License
+- [Tiny5](Sources/Gilbert/Resources/font/Tiny5-OFL.txt) and [DotGothic16](Sources/Gilbert/Resources/font/DotGothic16-OFL.txt), under the SIL Open Font License

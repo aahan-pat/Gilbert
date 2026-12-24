@@ -1,6 +1,6 @@
 import AppKit
 
-/// Draws the image, or a plain dot when there is none. To change how the overlay looks, change this file.
+/// Draws the image, or a plain dot when there is none. Both are called the dot here.
 final class DotView: NSView {
     private let dot = CALayer()
     private var isPixelArt = false

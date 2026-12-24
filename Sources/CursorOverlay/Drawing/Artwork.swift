@@ -1,15 +1,20 @@
 import AppKit
 
-/// Finds the visible part of an image, ignoring its see-through margin.
+/// Looks at the pixels of an image.
 enum Artwork {
+    /// The bounds of an image with no see-through margin.
     static let full = CGRect(x: 0, y: 0, width: 1, height: 1)
+
+    /// The original pixels, if the image is a bitmap such as a PNG.
+    static func bitmap(of image: NSImage) -> NSBitmapImageRep? {
+        image.representations.lazy.compactMap { $0 as? NSBitmapImageRep }.first
+    }
 
     /// The drawn area once the image is centered in a square, as fractions of that
     /// square with the origin at the bottom left. Nil if nothing is visible.
     static func bounds(of image: NSImage) -> CGRect? {
-        let bitmap = image.representations.lazy.compactMap { $0 as? NSBitmapImageRep }.first
         guard
-            let picture = bitmap?.cgImage
+            let picture = bitmap(of: image)?.cgImage
                 ?? image.cgImage(forProposedRect: nil, context: nil, hints: nil)
         else { return nil }
 
@@ -32,7 +37,8 @@ enum Artwork {
         guard drawn else { return nil }
 
         let visible = alpha.indices.filter { alpha[$0] > 25 }
-        guard let top = visible.first.map({ $0 / width }), let bottom = visible.last.map({ $0 / width }),
+        guard let top = visible.first.map({ $0 / width }),
+            let bottom = visible.last.map({ $0 / width }),
             let left = visible.lazy.map({ $0 % width }).min(),
             let right = visible.lazy.map({ $0 % width }).max()
         else { return nil }

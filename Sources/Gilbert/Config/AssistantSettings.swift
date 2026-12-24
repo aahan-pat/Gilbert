@@ -1,7 +1,7 @@
 /// Settings for how Gilbert answers questions.
 ///
 /// These are the starting values. Anything changed in the /settings menu is used instead.
-/// To change one here: edit it, save, then quit and run `swift run CursorOverlayDemo` again.
+/// To change one here: edit it, save, then quit and run `swift run Gilbert` again.
 enum AssistantSettings {
 
     /// Shown in the textbox whenever Claude isn't working. The exact reason is printed in

@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import PromptBox
 
 /// The menu's window. Decides which keys belong to the menu and which mean the user has
@@ -41,12 +42,13 @@ final class SettingsPanel: NSPanel {
 
     private func handle(_ event: NSEvent) -> Bool {
         if onRecordKey?(event) == true { return true }
-        let isEscape = event.keyCode == 53
+        let key = Int(event.keyCode)
+        let isEscape = key == kVK_Escape
         if isEditing {
             if isEscape { makeFirstResponder(nil) }
             return isEscape
         }
-        if isEscape || event.keyCode == 36 || event.keyCode == 76 {  // Return and Enter.
+        if isEscape || key == kVK_Return || key == kVK_ANSI_KeypadEnter {
             onDone?()
             return true
         }

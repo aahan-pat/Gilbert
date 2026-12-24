@@ -1,8 +1,8 @@
 /// Settings for the image that follows the cursor.
 ///
 /// These are the starting values. Anything changed in the /settings menu is used instead.
-/// To change one here: edit it, save, then quit and run `swift run CursorOverlayDemo` again. Sizes and distances are in points;
-/// a Retina screen has 2 pixels per point.
+/// To change one here: edit it, save, then quit and run `swift run Gilbert` again.
+/// Sizes and distances are in points; a Retina screen has 2 pixels per point.
 @MainActor
 enum ImageSettings {
 

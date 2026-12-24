@@ -5,7 +5,7 @@ import AppKit
 ///
 /// The text can follow the cursor the whole time, or stay where it was opened.
 @MainActor
-public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
+public final class PromptBox: NSObject {
     /// Room around the text for its glow.
     static let inset = 6.0
     static let scrollerWidth = 12.0
@@ -51,19 +51,6 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
         }
     }
 
-    /// A remark above the typing line that isn't part of the conversation. Hidden while an
-    /// answer arrives.
-    public struct Remark: Equatable {
-        public enum Tone { case normal, faded, warning }
-        public var text: String
-        public var tone: Tone
-
-        public init(_ text: String, tone: Tone = .faded) {
-            self.text = text
-            self.tone = tone
-        }
-    }
-
     /// How much has been used.
     public var usage: Remark? {
         didSet {
@@ -72,13 +59,13 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
         }
     }
 
-    private var attachmentText: String? { attachment ?? notice }
+    var attachmentText: String? { attachment ?? notice }
 
     /// Can be changed at any time. What's already on screen is redrawn to match.
     public var configuration: Configuration {
         didSet { applyConfiguration() }
     }
-    private(set) var style: TextStyle
+    var style: TextStyle
     /// Keeps the textbox on screen while another window of this app has the keyboard, even
     /// if there is no conversation yet.
     public var isPinned = false
@@ -91,19 +78,19 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
     /// The line being typed.
     let textView: PixelTextView
     let caret: CaretView
-    private let marker: PixelTextView
+    let marker: PixelTextView
     let attachmentView: PixelTextView
     let usageView: PixelTextView
-    private let status: StatusLine
-    private let document = FlippedView()
-    private let scrollView = NSScrollView()
-    private let edgeFade = CAGradientLayer()
-    private let scrollCatcher = ScrollCatcher()
+    let status: StatusLine
+    let document = FlippedView()
+    let scrollView = NSScrollView()
+    let edgeFade = CAGradientLayer()
+    let scrollCatcher = ScrollCatcher()
 
     /// The bottom-left corner stays here while the text grows upward.
-    private var origin = NSPoint.zero
-    private var area = NSRect.infinite
-    private var caretIsOn = true
+    var origin = NSPoint.zero
+    var area = NSRect.infinite
+    var caretIsOn = true
 
     public init(configuration: Configuration = Configuration()) {
         self.configuration = configuration
@@ -211,7 +198,7 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
     }
 
     /// Forgets the conversation and stays open for a new one.
-    private func startNewConversation() {
+    func startNewConversation() {
         removeAttachment()
         forgetConversation()
         clearTyping()
@@ -257,88 +244,15 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
         textView.undoManager?.removeAllActions()
     }
 
-    private func applyConfiguration() {
-        style = TextStyle(configuration)
-        let width = configuration.textWidth
-        transcript.view.wrapWidth = width
-        attachmentView.wrapWidth = width
-        usageView.wrapWidth = width
-        status.view.wrapWidth = width
-        marker.wrapWidth = style.indent
-        textView.wrapWidth = width - style.indent
-        textView.defaultParagraphStyle = style.paragraph
-        caret.setFrameSize(NSSize(width: caret.frame.width, height: style.caretHeight))
-        transcript.use(style: style)
-        status.use(style: style, words: configuration.waitingWords)
-        applyColors()
-        textView.textStorage?.setAttributes(
-            style.attributes, range: NSRange(location: 0, length: textView.string.utf16.count))
-        colorTyping()
-        updateLayout()
-        scrollToEnd()
-    }
-
-    /// Shows a command in its own color, so it's clear it won't be sent as a question.
-    private func colorTyping() {
-        let color = Command(textView.string) == nil ? style.color : configuration.commandColor
-        textView.textStorage?.addAttribute(
-            .foregroundColor, value: color,
-            range: NSRange(location: 0, length: textView.string.utf16.count))
-        // Otherwise the next letter would copy the color of the one before it.
-        textView.typingAttributes = style.attributes
-    }
-
-    private func applyColors() {
-        let attributes = style.attributes
-        textView.typingAttributes = attributes
-        var dimmed = attributes
-        dimmed[.foregroundColor] = style.dimmed
-        marker.show(NSAttributedString(string: configuration.questionMarker, attributes: dimmed))
-        drawAttachment()
-        drawUsage()
-        caret.color = style.color
-        scrollView.scrollerKnobStyle = style.color.isBright ? .light : .dark
-    }
-
-    private func removeAttachment() {
+    func removeAttachment() {
         guard attachment != nil else { return }
         attachment = nil
         onRemoveAttachment?()
     }
 
-    private func updateAttachment() {
-        drawAttachment()
-        updateLayout()
-        scrollToEnd()
-    }
-
-    private func drawAttachment() {
-        var attributes = style.attributes
-        attributes[.foregroundColor] =
-            attachment == nil ? style.accent : style.dimmed
-        attributes[.paragraphStyle] = style.markedParagraph
-        let line = attachmentText.map {
-            configuration.attachmentMarker + "\t" + style.drawable($0)
-        }
-        attachmentView.show(NSAttributedString(string: line ?? "", attributes: attributes))
-    }
-
-    private func drawUsage() {
-        var attributes = style.attributes
-        attributes[.paragraphStyle] = style.indentedParagraph
-        attributes[.foregroundColor] =
-            switch usage?.tone {
-            case .warning: configuration.warningColor
-            case .faded: style.dimmed
-            case .normal, nil: style.color
-            }
-        usageView.show(
-            NSAttributedString(string: style.drawable(usage?.text ?? ""), attributes: attributes))
-    }
-
     // MARK: - Conversation
 
-    private func submit() {
+    func submit() {
         let question = textView.string.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !isAnswering else { return }
         guard !question.isEmpty else {
@@ -396,7 +310,7 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
         status.stop()
     }
 
-    private func escape() {
+    func escape() {
         guard isAnswering else { return close() }
         finishAnswer(note: "Stopped")
         onStop?()
@@ -406,296 +320,5 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
         guard !transcript.latestAnswer.isEmpty else { return false }
         NSPasteboard.general.clearContents()
         return NSPasteboard.general.setString(transcript.latestAnswer, forType: .string)
-    }
-
-    // MARK: - Position
-
-    func place(textStart: NSPoint, within area: NSRect) {
-        self.area = area
-        origin = origin(textStart: textStart, within: area)
-        updateLayout()
-        scrollToEnd()
-    }
-
-    /// Only repositions the window, unless the room above it changed enough to show
-    /// more or fewer lines.
-    func move(textStart: NSPoint, within area: NSRect) {
-        let newOrigin = origin(textStart: textStart, within: area)
-        guard newOrigin != origin || area != self.area else { return }
-        // Someone reading earlier lines keeps their place; someone typing stays at the end.
-        let wasAtEnd = isAtEnd
-        origin = newOrigin
-        self.area = area
-        guard windowFrame().size != panel.frame.size else {
-            panel.setFrameOrigin(newOrigin)
-            return
-        }
-        resize()
-        if wasAtEnd { scrollToEnd() }
-    }
-
-    /// The window corner that puts the first letter's baseline at `textStart`, moved if
-    /// needed to keep the text on screen with room for a few lines.
-    func origin(textStart: NSPoint, within area: NSRect) -> NSPoint {
-        let roomForLines = configuration.lineHeight * 3 + Self.inset * 2
-        // Rounded to half points, a Retina pixel, like the image, so the two don't jitter.
-        let x = ((textStart.x - Self.inset) * 2).rounded() / 2
-        let y = ((textStart.y - Self.inset + style.font.descender.rounded()) * 2).rounded() / 2
-        return NSPoint(
-            x: max(area.minX, min(x, area.maxX - width)),
-            y: max(area.minY, min(y, area.maxY - roomForLines)))
-    }
-
-    /// The usable part of the screen at, or closest to, a point.
-    private static func visibleArea(around point: NSPoint) -> NSRect? {
-        func distance(_ frame: NSRect) -> Double {
-            let x = max(frame.minX - point.x, 0, point.x - frame.maxX)
-            let y = max(frame.minY - point.y, 0, point.y - frame.maxY)
-            return x * x + y * y
-        }
-        return NSScreen.screens.min { distance($0.frame) < distance($1.frame) }?.visibleFrame
-    }
-
-    // MARK: - Layout
-
-    private func updateLayout() {
-        resize()
-        updateCaret()
-        updateScrollCatcher()
-    }
-
-    /// Height of everything, including what is scrolled out of view.
-    private var documentHeight: Double {
-        let typing = isAnswering ? 0 : textView.textHeight
-        return typingTop + max(configuration.lineHeight, typing) + Self.inset * 2
-    }
-
-    private var transcriptHeight: Double { transcript.isEmpty ? 0 : transcript.view.textHeight }
-
-    /// Where the line being typed starts.
-    private var typingTop: Double {
-        attachmentTop + (attachmentText == nil ? 0 : attachmentView.textHeight)
-    }
-
-    private var attachmentTop: Double {
-        transcriptHeight + (usage == nil || isAnswering ? 0 : usageView.textHeight)
-    }
-
-    /// Grows upward from the origin until the line limit, then stops and scrolls.
-    private func windowFrame() -> NSRect {
-        func height(lines: Int) -> Double {
-            Double(lines) * configuration.lineHeight + Self.inset * 2
-        }
-        // Capped first: before the first placement the area is too large for a whole number.
-        let room = Int(
-            min(
-                (area.maxY - origin.y - Self.inset * 2) / configuration.lineHeight,
-                Double(configuration.maxLines)))
-        var y = origin.y
-        var limit = height(lines: max(1, min(configuration.maxLines, room)))
-        if hasConversation, !isFollowing, documentHeight > limit {
-            // Near the top of the screen, make room for an answer by growing down as well.
-            // Text that follows the cursor can't, as it would cover the cursor.
-            limit = height(lines: max(1, configuration.maxLines))
-            y = max(area.minY, min(y, area.maxY - min(documentHeight, limit)))
-        }
-        return NSRect(x: origin.x, y: y, width: width, height: min(documentHeight, limit))
-    }
-
-    private func resize() {
-        let frame = windowFrame()
-        let visible = NSRect(origin: .zero, size: frame.size)
-        panel.setFrame(frame, display: true)
-        scrollView.frame = visible
-
-        let line = configuration.lineHeight + Self.inset * 2
-        let bottom = typingTop
-        let textWidth = configuration.textWidth + Self.inset * 2
-        document.frame = NSRect(x: 0, y: 0, width: width, height: documentHeight)
-        // Frames overlap by the inset, which only holds glow, so lines stay evenly spaced.
-        transcript.view.frame = NSRect(
-            x: 0, y: 0, width: textWidth, height: transcriptHeight + Self.inset * 2)
-        attachmentView.frame = NSRect(
-            x: 0, y: attachmentTop, width: textWidth,
-            height: bottom - attachmentTop + Self.inset * 2)
-        usageView.frame = NSRect(
-            x: 0, y: transcriptHeight, width: textWidth,
-            height: attachmentTop - transcriptHeight + Self.inset * 2)
-        usageView.isHidden = usage == nil || isAnswering
-        attachmentView.isHidden = attachmentText == nil
-        marker.frame = NSRect(
-            x: 0, y: bottom, width: style.indent + Self.inset * 2, height: line)
-        textView.frame = NSRect(
-            x: style.indent, y: bottom, width: textWidth - style.indent,
-            height: documentHeight - bottom)
-        status.view.frame = NSRect(x: 0, y: bottom, width: textWidth, height: line)
-        transcript.view.isHidden = transcript.isEmpty
-        marker.isHidden = isAnswering
-        textView.isHidden = isAnswering
-        fadeEdges()
-    }
-
-    // MARK: - Scrolling
-
-    private var isAtEnd: Bool {
-        scrollView.contentView.bounds.maxY >= document.frame.height - configuration.lineHeight / 2
-    }
-
-    private func scrollToEnd() {
-        document.scroll(
-            NSPoint(x: 0, y: max(0, document.frame.height - scrollView.contentView.bounds.height)))
-    }
-
-    /// Follows new text, unless the user has scrolled up to read something.
-    private func keepingPlace(_ change: () -> Void) {
-        let wasAtEnd = isAtEnd
-        change()
-        updateLayout()
-        if wasAtEnd { scrollToEnd() }
-    }
-
-    @objc private func didScroll() {
-        fadeEdges()
-    }
-
-    /// Fades an edge when there is more to see past it. Otherwise only trims the margin.
-    private func fadeEdges() {
-        let visible = scrollView.contentView.bounds
-        let height = max(1, visible.height)
-        let start = (Self.inset - 1) / height
-        func end(hidden: Double) -> Double {
-            (Self.inset + min(max(0, hidden), configuration.lineHeight * 0.7)) / height
-        }
-        let bottom = end(hidden: document.frame.height - visible.maxY)
-        let top = end(hidden: visible.minY)
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        edgeFade.frame = NSRect(origin: .zero, size: scrollView.frame.size)
-        edgeFade.locations = [start, bottom, 1 - top, 1 - start].map { NSNumber(value: $0) }
-        CATransaction.commit()
-    }
-
-    /// Text that follows the cursor always stays ahead of it, so it can't be hovered.
-    /// While there is something to scroll, this puts an invisible window under the cursor.
-    private func updateScrollCatcher() {
-        if panel.isVisible, panel.isKeyWindow, isFollowing || !hasConversation,
-            document.frame.height > panel.frame.height
-        {
-            scrollCatcher.follow(NSEvent.mouseLocation)
-        } else if scrollCatcher.isVisible {
-            scrollCatcher.orderOut(nil)
-        }
-    }
-
-    // MARK: - Typing cursor
-
-    private func updateCaret() {
-        let point = caretPoint()
-        caret.setFrameOrigin(
-            NSPoint(
-                x: Self.inset + min(point.x, configuration.textWidth - style.indent),
-                y: Self.inset + point.y + style.caretTop))
-        let isSelecting = textView.selectedRange().length > 0
-        caret.isHidden = isSelecting || !caretIsOn
-        if !caret.isHidden { caret.restartBlinking() }
-    }
-
-    /// Brings the caret's whole line into view, including the space above and below it.
-    private func scrollToCaret() {
-        textView.scrollToVisible(
-            NSRect(
-                x: 0, y: caretPoint().y, width: 1,
-                height: configuration.lineHeight + Self.inset * 2))
-    }
-
-    /// Where the next typed letter goes: the top-left of its spot in the text.
-    private func caretPoint() -> NSPoint {
-        guard let layoutManager = textView.layoutManager, let storage = textView.textStorage
-        else { return .zero }
-        let index = textView.selectedRange().location
-        let length = storage.length
-        if index < length {
-            let glyph = layoutManager.glyphIndexForCharacter(at: index)
-            let line = layoutManager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
-            return NSPoint(x: layoutManager.location(forGlyphAt: glyph).x, y: line.minY)
-        }
-        // An empty text, or one ending in a line break, has an extra blank last line.
-        if length == 0 || layoutManager.extraLineFragmentTextContainer != nil {
-            return NSPoint(x: 0, y: layoutManager.extraLineFragmentRect.minY)
-        }
-        let glyph = layoutManager.numberOfGlyphs - 1
-        let line = layoutManager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
-        // The bounding rectangle would also count the glow, so add the letter's own width.
-        let font =
-            storage.attribute(.font, at: length - 1, effectiveRange: nil) as? NSFont
-            ?? style.font
-        let letterWidth = font.advancement(forCGGlyph: layoutManager.cgGlyph(at: glyph)).width
-        return NSPoint(
-            x: layoutManager.location(forGlyphAt: glyph).x + letterWidth, y: line.minY)
-    }
-
-    // MARK: - Keyboard and focus
-
-    /// Does what a key is set to do. Returns false if it isn't one of the textbox's keys.
-    private func handle(_ event: NSEvent) -> Bool {
-        // While composing, such as in Japanese, Return and Escape belong to the composing.
-        guard !textView.hasMarkedText(), let pressed = Shortcut(event) else { return false }
-        let keys = configuration.keys
-        let action: (() -> Void)? =
-            switch pressed {
-            case keys.send: submit
-            case keys.close: escape
-            case keys.newConversation: startNewConversation
-            case keys.settings: { [weak self] in self?.onOpenSettings?() }
-            default: nil
-            }
-        guard let action else { return false }
-        if !event.isARepeat { action() }
-        return true
-    }
-
-    public func textDidChange(_ notification: Notification) {
-        colorTyping()
-        updateLayout()
-        scrollToCaret()
-        onType?()
-    }
-
-    public func textViewDidChangeSelection(_ notification: Notification) {
-        updateCaret()
-        if textView.selectedRange().length == 0 { scrollToCaret() }
-    }
-
-    public func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
-        switch selector {
-        case #selector(NSResponder.insertNewline(_:)):
-            // Reached by the number pad's Enter, or when another key sends the question.
-            guard configuration.keys.send == Shortcut("return") else { return false }
-            submit()
-            return true
-        case #selector(NSResponder.cancelOperation(_:)):
-            if configuration.keys.close == Shortcut("escape") { escape() }
-            return true
-        case #selector(NSResponder.deleteBackward(_:))
-        where textView.string.isEmpty && attachment != nil:
-            removeAttachment()
-            return true
-        default:
-            return false
-        }
-    }
-
-    public func windowDidBecomeKey(_ notification: Notification) {
-        caretIsOn = true
-        updateCaret()
-        updateScrollCatcher()
-    }
-
-    /// Clicking elsewhere dismisses an unsent question but leaves a conversation open.
-    public func windowDidResignKey(_ notification: Notification) {
-        guard hasConversation || isPinned else { return hide() }
-        caretIsOn = false
-        updateCaret()
-        updateScrollCatcher()
     }
 }
