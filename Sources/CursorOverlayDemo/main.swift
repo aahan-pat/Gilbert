@@ -132,6 +132,8 @@ final class DemoApp: NSObject, NSApplicationDelegate {
             answering?.cancel()
             answering = nil
             afterUpkeep { await $0.reset() }
+            // After /new the textbox is still open, so get the next conversation ready.
+            if promptBox.isVisible { afterUpkeep { await $0.prepare() } }
         }
 
         if TextSettings.followsCursor {

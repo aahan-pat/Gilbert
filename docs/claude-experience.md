@@ -9,7 +9,7 @@ This covers what it should feel like. See also [how it works](claude-technical.m
 1. Press `Control + Option + G` and type a question.
 2. Press Return. The question stays visible but dims, and the cat shows it's thinking.
 3. The answer appears a few words at a time, in the same pixel font.
-4. Type a follow-up, or press Escape to close.
+4. Type a follow-up, type `/new` to start over, or press Escape or type `/exit` to close.
 
 **What has to change:** today the textbox closes on Return, and clicking anywhere closes it too. Both would throw away the answer.
 

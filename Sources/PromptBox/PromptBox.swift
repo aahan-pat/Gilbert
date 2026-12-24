@@ -17,7 +17,8 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
     public var onStop: (() -> Void)?
     /// Called whenever the text disappears, even if the conversation is kept.
     public var onHide: (() -> Void)?
-    /// Called when the conversation is closed and forgotten.
+    /// Called when the conversation is forgotten: closed, or replaced by typing /new. The
+    /// textbox is still visible after /new.
     public var onEnd: (() -> Void)?
 
     public var isVisible: Bool { panel.isVisible }
@@ -110,11 +111,7 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
     public func show(textStart: NSPoint, following: Bool = false) {
         guard let area = Self.visibleArea(around: textStart) else { return }
         isFollowing = following
-        if !hasConversation {
-            clearTyping()
-            applyColors(
-                dark: NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua)
-        }
+        if !hasConversation { startFresh() }
         place(textStart: textStart, within: area)
         focus()
     }
@@ -145,12 +142,29 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
     /// Hides the text and forgets the conversation.
     public func close() {
         hide()
+        forgetConversation()
+    }
+
+    /// Forgets the conversation and stays open for a new one.
+    private func startNewConversation() {
+        forgetConversation()
+        startFresh()
+        updateLayout()
+    }
+
+    private func forgetConversation() {
         guard hasConversation else { return }
         endAnswer()
         transcript.clear()
         clearTyping()
         updateLayout()
         onEnd?()
+    }
+
+    private func startFresh() {
+        clearTyping()
+        applyColors(
+            dark: NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua)
     }
 
     /// Gives the keyboard back to the app in use, keeping any conversation on screen.
@@ -186,6 +200,11 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
         guard !question.isEmpty else {
             if !hasConversation { hide() }
             return
+        }
+        switch question.lowercased() {
+        case "/new": return startNewConversation()
+        case "/exit": return close()
+        default: break
         }
         clearTyping()
         transcript.addQuestion(question)

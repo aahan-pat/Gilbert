@@ -79,7 +79,7 @@ claude -p
 | `--tools ""`, `--strict-mcp-config` | Gilbert can only answer. It can't read files, run commands or use connected services |
 | `--safe-mode` | Skips personal Claude Code customizations, so coding setup doesn't affect Gilbert |
 | `--settings` with `Read` denied | Without it, `@` and a file name in a question still reads that file, even with tools off (**tested**) |
-| `--disable-slash-commands` | Questions starting with `/` aren't commands. Gilbert also adds a space in front of them |
+| `--disable-slash-commands` | Questions starting with `/` aren't commands. Gilbert also adds a space in front of them. `/new` and `/exit` are Gilbert's own commands and never reach Claude |
 | `--session-id`, `--resume` | Lets a new process carry on the same conversation |
 
 Don't use `--bare`. It starts with less, but requires an API key.
@@ -154,7 +154,7 @@ These names always mean the latest version, so there's nothing to update when ne
 
 ## Remembering the conversation
 
-The rule: if it's on screen, Claude remembers it. Normally the open process does this. If it has closed, crashed or been force-stopped, the next question starts a new one with `--resume` and the same ID (**tested**). Closing the conversation or quitting Gilbert forgets it.
+The rule: if it's on screen, Claude remembers it. Normally the open process does this. If it has closed, crashed or been force-stopped, the next question starts a new one with `--resume` and the same ID (**tested**). Closing the conversation, typing `/new` or quitting Gilbert forgets it.
 
 ## When something goes wrong
 
@@ -173,7 +173,7 @@ The textbox shows the same default message for all of these: `errorMessage` in `
 ## Privacy
 
 - Submitted questions are sent to Anthropic, just as in Claude Code. Nothing is sent before you press Return.
-- Claude Code saves each open conversation in `~/.claude/projects`. Gilbert deletes it when the conversation is closed or Gilbert quits. If Gilbert crashes, it's deleted the next time Gilbert starts.
+- Claude Code saves each open conversation in `~/.claude/projects`. Gilbert deletes it when the conversation is closed or replaced with `/new`, or Gilbert quits. If Gilbert crashes, it's deleted the next time Gilbert starts.
 - Gilbert doesn't write questions or answers to a log.
 - There are no secrets to store, so none can end up in the public repo.
 

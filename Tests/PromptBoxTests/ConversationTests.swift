@@ -86,6 +86,61 @@ private let area = NSRect(x: 0, y: 0, width: 1500, height: 900)
     #expect(!box.hasConversation)
 }
 
+@MainActor @Test func newStartsANewConversationAndStaysOpen() throws {
+    _ = NSApplication.shared
+    let screen = try #require(NSScreen.screens.first).visibleFrame
+    let box = PromptBox()
+    var questions: [String] = []
+    var ends = 0
+    box.onSubmit = { questions.append($0) }
+    box.onEnd = {
+        ends += 1
+        #expect(box.isVisible)
+    }
+    box.show(textStart: NSPoint(x: screen.midX, y: screen.midY))
+    defer {
+        box.onEnd = nil
+        box.close()
+    }
+    let emptyHeight = box.panel.frame.height
+    submit("/new", to: box)
+    #expect(ends == 0 && box.isVisible && box.textView.string.isEmpty)
+
+    submit("hello", to: box)
+    box.appendAnswer("Hi")
+    box.finishAnswer()
+    submit(" /New ", to: box)
+    #expect(ends == 1 && box.isVisible)
+    #expect(!box.hasConversation && !box.isAnswering && box.textView.string.isEmpty)
+    #expect(box.panel.frame.height == emptyHeight)
+
+    submit("/news today?", to: box)
+    #expect(questions == ["hello", "/news today?"])
+}
+
+@MainActor @Test func exitClosesTheTextbox() throws {
+    _ = NSApplication.shared
+    let screen = try #require(NSScreen.screens.first).visibleFrame
+    let start = NSPoint(x: screen.midX, y: screen.midY)
+    let box = PromptBox()
+    var questions = 0
+    var ends = 0
+    box.onSubmit = { _ in questions += 1 }
+    box.onEnd = { ends += 1 }
+
+    box.show(textStart: start)
+    submit("/exit", to: box)
+    #expect(!box.isVisible && ends == 0 && questions == 0)
+
+    box.show(textStart: start)
+    #expect(box.textView.string.isEmpty)
+    submit("hello", to: box)
+    box.finishAnswer()
+    submit("/exit", to: box)
+    #expect(!box.isVisible && !box.hasConversation)
+    #expect(ends == 1 && questions == 1)
+}
+
 @MainActor @Test func longAnswersScrollAndKeepTheReadersPlace() {
     let box = makeBox()
     submit("hello", to: box)

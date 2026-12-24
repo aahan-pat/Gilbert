@@ -26,7 +26,7 @@ Each step works on its own and can be tried before starting the next.
    *Done when* a real question gets a real answer in Terminal, and quitting Gilbert leaves no process behind.
 3. **Connect them (built).** Show Claude's answers in the textbox, with a thinking state and one default message when Claude isn't working.
    *Done when* turning off Wi-Fi shows that message instead of silence.
-4. **Follow-ups (built, except the menu item).** Keep the conversation open, and add "New conversation" to the menu.
+4. **Follow-ups (built).** Keep the conversation open, and start a new one when `/new` is typed.
    *Done when* "make that shorter" works.
 5. **Personality.** Tune the instructions and add cat poses.
 6. **More context.** Start with the clipboard, then selected text.
