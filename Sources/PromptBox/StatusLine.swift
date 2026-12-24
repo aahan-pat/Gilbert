@@ -12,8 +12,6 @@ final class StatusLine {
     private var frame = 0
     private var timer: Timer?
 
-    private static let marks = ["·", "+", "*", "+"]
-
     init(style: TextStyle, words: [String], wrapWidth: Double, inset: Double) {
         self.style = style
         self.words = words
@@ -48,7 +46,9 @@ final class StatusLine {
 
     private func draw() {
         let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        let mark = still ? "*" : Self.marks[frame % Self.marks.count]
+        let marks = style.configuration.waitingMarkers
+        let mark =
+            still || marks.isEmpty ? style.configuration.answerMarker : marks[frame % marks.count]
         view.show(Self.text(
             mark: mark, word: word, seconds: Int(Date().timeIntervalSince(started)),
             style: style, dark: dark))
@@ -59,10 +59,10 @@ final class StatusLine {
     ) -> NSAttributedString {
         var attributes = style.attributes(dark: dark)
         attributes[.paragraphStyle] = style.markedParagraph
-        attributes[.foregroundColor] = style.accent
+        attributes[.foregroundColor] = style.accent(dark: dark)
         let text = NSMutableAttributedString(
             string: "\(mark)\t\(word)...", attributes: attributes)
-        attributes[.foregroundColor] = style.color(dark: dark).withAlphaComponent(0.55)
+        attributes[.foregroundColor] = style.dimmed(dark: dark)
         text.append(NSAttributedString(string: " \(seconds)s esc to stop", attributes: attributes))
         return text
     }

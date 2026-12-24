@@ -80,7 +80,12 @@ final class DemoApp: NSObject, NSApplicationDelegate {
         configuration.maxLines = TextSettings.maxLines
         configuration.darkModeColor = TextSettings.textColorInDarkMode
         configuration.lightModeColor = TextSettings.textColorInLightMode
-        configuration.accentColor = TextSettings.accentColor
+        configuration.darkModeAccentColor = TextSettings.accentColorInDarkMode
+        configuration.lightModeAccentColor = TextSettings.accentColorInLightMode
+        configuration.dimmedOpacity = TextSettings.dimmedOpacity
+        configuration.questionMarker = TextSettings.questionMarker
+        configuration.answerMarker = TextSettings.answerMarker
+        configuration.waitingMarkers = TextSettings.waitingMarkers
         configuration.glowStrength = TextSettings.glowStrength
         configuration.waitingWords = TextSettings.waitingWords
         return PromptBox(configuration: configuration)

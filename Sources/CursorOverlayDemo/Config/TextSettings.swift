@@ -36,13 +36,24 @@ enum TextSettings {
 
     static let textColorInDarkMode = NSColor.white
     static let textColorInLightMode = NSColor(white: 0.1, alpha: 1)
-    /// Used for the answer marker and the waiting animation.
-    static let accentColor = NSColor(red: 0.85, green: 0.47, blue: 0.34, alpha: 1)
+    /// Used for the answer marker, the waiting animation and notes such as "Stopped".
+    /// Red, green and blue go from 0 to 1. The dark mode pink matches the cat's nose;
+    /// light mode needs a deeper one to be readable.
+    static let accentColorInDarkMode = NSColor(red: 1, green: 0.71, blue: 0.75, alpha: 1)
+    static let accentColorInLightMode = NSColor(red: 0.8, green: 0.26, blue: 0.42, alpha: 1)
+    /// How visible sent questions and hints are, from 0 (hidden) to 1 (like answers).
+    static let dimmedOpacity = 0.55
     /// Strength of the soft glow that keeps text readable, from 0 (off) to 1.
     static let glowStrength = 0.6
 
-    // MARK: - Waiting for an answer
+    // MARK: - Conversation
 
+    /// The symbols in front of questions and answers. A pixel font only has some
+    /// symbols; others appear in a standard font.
+    static let questionMarker = ">"
+    static let answerMarker = "*"
+    /// The waiting animation, one step after another.
+    static let waitingMarkers = ["·", "+", "*", "+"]
     /// One of these is picked for each question. Keep them short so the line fits.
     static let waitingWords = ["Thinking", "Pondering", "Purring", "Stretching", "Pawing"]
 

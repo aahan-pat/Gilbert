@@ -16,7 +16,16 @@ extension PromptBox {
         public var darkModeColor = NSColor.white
         public var lightModeColor = NSColor(white: 0.1, alpha: 1)
         /// Used for the answer marker, the waiting animation and notes.
-        public var accentColor = NSColor(red: 0.85, green: 0.47, blue: 0.34, alpha: 1)
+        public var darkModeAccentColor = NSColor.systemPink
+        public var lightModeAccentColor = NSColor.systemPink
+        /// How visible sent questions and hints are, from 0 (hidden) to 1 (like answers).
+        public var dimmedOpacity = 0.55
+        /// Shown in front of questions and the line being typed.
+        public var questionMarker = ">"
+        /// Shown in front of answers.
+        public var answerMarker = "*"
+        /// The waiting animation, one step after another.
+        public var waitingMarkers = ["·", "+", "*", "+"]
         /// One of these is shown while waiting for an answer.
         public var waitingWords = ["Thinking"]
         /// Strength of the soft glow around the text, from 0 to 1.
@@ -44,9 +53,9 @@ struct TextStyle {
     let markedParagraph: NSParagraphStyle
     /// A line without a marker, aligned with the text of marked lines.
     let indentedParagraph: NSParagraphStyle
-    /// Room for a marker such as ">" and the space after it.
+    /// Room for the widest marker and the space after it.
     let indent: Double
-    private let configuration: PromptBox.Configuration
+    let configuration: PromptBox.Configuration
 
     init(_ configuration: PromptBox.Configuration) {
         self.configuration = configuration
@@ -62,7 +71,10 @@ struct TextStyle {
         paragraph = style
 
         let attributes: [NSAttributedString.Key: Any] = [.font: font]
-        let widths = [">", "*", "+", "·"].map {
+        let markers =
+            [configuration.questionMarker, configuration.answerMarker]
+            + configuration.waitingMarkers
+        let widths = markers.map {
             ($0 as NSString).size(withAttributes: attributes).width
         }
         let space = (" " as NSString).size(withAttributes: attributes).width
@@ -84,7 +96,14 @@ struct TextStyle {
     var caretHeight: Double { font.capHeight.rounded() + 4 }
     var caretTop: Double { baseline - font.capHeight.rounded() - 2 }
 
-    var accent: NSColor { configuration.accentColor }
+    func accent(dark: Bool) -> NSColor {
+        dark ? configuration.darkModeAccentColor : configuration.lightModeAccentColor
+    }
+
+    /// For sent questions and hints.
+    func dimmed(dark: Bool) -> NSColor {
+        color(dark: dark).withAlphaComponent(configuration.dimmedOpacity)
+    }
 
     /// Swaps typographic characters the font lacks for plain ones, so they don't appear
     /// in a mismatched font.

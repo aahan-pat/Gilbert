@@ -28,7 +28,9 @@ final class Transcript {
         startLine()
         // A line separator keeps pasted lines in one paragraph, so they stay aligned.
         let lines = text.replacingOccurrences(of: "\n", with: "\u{2028}")
-        add(">\t" + lines, color: style.color(dark: dark).withAlphaComponent(0.55), marked: true)
+        add(
+            style.configuration.questionMarker + "\t" + lines, color: style.dimmed(dark: dark),
+            marked: true)
     }
 
     /// Adds the next piece of the answer. The first piece gets the marker.
@@ -39,7 +41,9 @@ final class Transcript {
         guard !piece.isEmpty else { return }
         if isFirst {
             startLine()
-            add("*\t", color: style.accent, marked: true)
+            add(
+                style.configuration.answerMarker + "\t", color: style.accent(dark: dark),
+                marked: true)
         }
         // Only the first paragraph has a marker; the rest are indented to match it.
         var marked = !latestAnswer.contains("\n")
@@ -57,7 +61,7 @@ final class Transcript {
     /// A short remark from Gilbert itself, such as "Stopped".
     func addNote(_ text: String) {
         startLine()
-        add(text, color: style.accent, marked: false)
+        add(text, color: style.accent(dark: dark), marked: false)
     }
 
     private func startLine() {

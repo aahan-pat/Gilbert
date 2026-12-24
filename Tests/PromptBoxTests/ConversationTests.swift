@@ -120,3 +120,25 @@ private let area = NSRect(x: 0, y: 0, width: 1500, height: 900)
     configuration.fontName = "m5x7"
     #expect(TextStyle(configuration).drawable("it’s — ok…") == "it's - ok...")
 }
+
+@MainActor @Test func usesTheConfiguredColorsAndMarkers() {
+    _ = NSApplication.shared
+    var configuration = PromptBox.Configuration()
+    configuration.darkModeAccentColor = .green
+    configuration.lightModeAccentColor = .blue
+    configuration.questionMarker = "Q:"
+    configuration.answerMarker = "A:"
+    configuration.waitingMarkers = []
+    for (dark, accent) in [(true, NSColor.green), (false, NSColor.blue)] {
+        let box = PromptBox(configuration: configuration)
+        box.applyColors(dark: dark)
+        box.place(textStart: NSPoint(x: 500, y: 300), within: area)
+        submit("hello", to: box)
+        box.appendAnswer("Hi")
+        let text = box.transcript.view.string as NSString
+        #expect(text == "Q:\thello\nA:\tHi")
+        let color = box.transcript.view.textStorage?.attribute(
+            .foregroundColor, at: text.range(of: "A:").location, effectiveRange: nil)
+        #expect(color as? NSColor == accent)
+    }
+}

@@ -171,8 +171,8 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
         let attributes = style.attributes(dark: dark)
         textView.typingAttributes = attributes
         var dimmed = attributes
-        dimmed[.foregroundColor] = style.color(dark: dark).withAlphaComponent(0.55)
-        marker.show(NSAttributedString(string: ">", attributes: dimmed))
+        dimmed[.foregroundColor] = style.dimmed(dark: dark)
+        marker.show(NSAttributedString(string: configuration.questionMarker, attributes: dimmed))
         transcript.use(dark: dark)
         caret.color = style.color(dark: dark)
         scrollView.scrollerKnobStyle = dark ? .light : .dark
