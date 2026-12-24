@@ -1,22 +1,29 @@
 import AppKit
 import CursorOverlay
+import PromptBox
 
-/// Change this to resize the image: 2 is double, 0.5 is half.
-let imageScale = 1.0
-
-/// True keeps pixel art crisp. Use false for photos and smooth artwork.
-let isPixelArt = true
+/// The Resources folder: images are in img, fonts are in font.
+let resources = (Bundle.module.resourceURL ?? Bundle.module.bundleURL)
+    .appending(path: "Resources")
 
 /// A tiny menu bar app for trying the overlay on its own.
 @MainActor
 final class DemoApp: NSObject, NSApplicationDelegate {
     private let overlay = CursorOverlay()
+    private let promptBox = DemoApp.makePromptBox()
+    private var hotKey: HotKey?
     private var statusItem: NSStatusItem?
     private let toggleItem = NSMenuItem(
         title: "Hide Overlay", action: #selector(toggleOverlay), keyEquivalent: "")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let menu = NSMenu()
+        let promptItem = NSMenuItem(
+            title: "Open Textbox", action: #selector(togglePromptBox),
+            keyEquivalent: TextSettings.shortcutKey.lowercased())
+        promptItem.keyEquivalentModifierMask = TextSettings.shortcutModifiers
+        promptItem.target = self
+        menu.addItem(promptItem)
         toggleItem.target = self
         menu.addItem(toggleItem)
         menu.addItem(.separator())
@@ -30,24 +37,98 @@ final class DemoApp: NSObject, NSApplicationDelegate {
         item.menu = menu
         statusItem = item
 
-        loadImage()
-        overlay.start()
+        setUpOverlay()
+        setUpPromptBox()
         print("Cursor overlay is running. Press Control-C here to quit.")
     }
 
-    /// Uses Resources/cursor.png if it exists, otherwise keeps the plain dot.
-    private func loadImage() {
-        let url = Bundle.module.url(
-            forResource: "cursor", withExtension: "png", subdirectory: "Resources")
-        guard let url, let image = NSImage(contentsOf: url) else {
-            print("No usable image at Sources/CursorOverlayDemo/Resources/cursor.png, showing a dot.")
-            return
+    private func setUpOverlay() {
+        var configuration = CursorOverlay.Configuration()
+        configuration.offset = CGSize(
+            width: ImageSettings.distanceRight, height: ImageSettings.distanceBelow)
+        configuration.stiffness = ImageSettings.chaseSpeed
+        configuration.damping = ImageSettings.wobbleControl
+
+        let url = resources.appending(path: "img/\(ImageSettings.imageFile)")
+        if let image = NSImage(contentsOf: url) {
+            configuration.image = image
+            configuration.size = ImageSettings.imageSize
+            configuration.scale = ImageSettings.imageScale
+            configuration.isPixelArt = ImageSettings.isPixelArt
+            print("Using your image: \(ImageSettings.imageFile)")
+        } else {
+            print(
+                "No usable image at Sources/CursorOverlayDemo/Resources/img/\(ImageSettings.imageFile),",
+                "showing a dot.")
         }
-        overlay.configuration.image = image
-        overlay.configuration.size = 48
-        overlay.configuration.scale = imageScale
-        overlay.configuration.isPixelArt = isPixelArt
-        print("Using your image: cursor.png")
+        overlay.configuration = configuration
+        overlay.start()
+    }
+
+    private static func makePromptBox() -> PromptBox {
+        PromptBox.loadFonts(from: resources.appending(path: "font"))
+        var configuration = PromptBox.Configuration()
+        configuration.fontName = TextSettings.fontName
+        configuration.fontSize = TextSettings.fontSize
+        configuration.lineHeight = TextSettings.lineHeight
+        configuration.textWidth = TextSettings.textWidth
+        configuration.maxLines = TextSettings.maxLines
+        configuration.darkModeColor = TextSettings.textColorInDarkMode
+        configuration.lightModeColor = TextSettings.textColorInLightMode
+        configuration.glowStrength = TextSettings.glowStrength
+        return PromptBox(configuration: configuration)
+    }
+
+    private func setUpPromptBox() {
+        // Decide what happens with the typed text here.
+        promptBox.onSubmit = { text in print("You typed: \(text)") }
+
+        if TextSettings.followsCursor {
+            overlay.onMove = { [weak self] cursor in
+                guard let self, promptBox.isVisible else { return }
+                promptBox.move(textStart: textStart(forCursor: cursor))
+            }
+        }
+        promptBox.onClose = { [weak self] in self?.overlay.staysAwake = false }
+
+        hotKey = HotKey(key: TextSettings.shortcutKey, modifiers: TextSettings.shortcutModifiers) {
+            [weak self] in self?.togglePromptBox()
+        }
+        if hotKey == nil {
+            print(
+                "Can't use \(shortcutName). Another app or copy of Gilbert may be using it,",
+                "or it isn't a letter or number with Control, Option or Command.")
+        } else {
+            print("Press \(shortcutName) to open the textbox.")
+        }
+    }
+
+    /// The shortcut in words, such as "Control-Option-G".
+    private var shortcutName: String {
+        let names: [(NSEvent.ModifierFlags, String)] = [
+            (.control, "Control"), (.option, "Option"), (.shift, "Shift"), (.command, "Command"),
+        ]
+        let held = names.filter { TextSettings.shortcutModifiers.contains($0.0) }.map(\.1)
+        return (held + [TextSettings.shortcutKey.uppercased()]).joined(separator: "-")
+    }
+
+    @objc private func togglePromptBox() {
+        if promptBox.isVisible {
+            promptBox.hide()
+        } else {
+            let follow = TextSettings.followsCursor && overlay.isRunning
+            promptBox.show(
+                textStart: textStart(
+                    forCursor: follow ? overlay.trailingPoint : NSEvent.mouseLocation))
+            overlay.staysAwake = follow
+        }
+    }
+
+    /// Mirrors the image: same left edge, and as far above the cursor's tip as the image
+    /// is below it.
+    private func textStart(forCursor cursor: CGPoint) -> CGPoint {
+        let image = overlay.configuration.visibleFrame(forCursor: cursor)
+        return CGPoint(x: image.minX, y: cursor.y + (cursor.y - image.maxY))
     }
 
     @objc private func toggleOverlay() {

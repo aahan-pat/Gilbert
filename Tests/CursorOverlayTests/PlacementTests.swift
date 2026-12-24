@@ -39,3 +39,30 @@ import Testing
     configuration.scale = 0.01
     #expect(configuration.scaledSize == 11.5)  // Never below 1 each.
 }
+
+@Test func visibleFrameLeavesOutTheTransparentMargin() throws {
+    // A 10 x 10 image with only a 4 x 2 block drawn, 3 from the left and 1 from the top.
+    let bitmap = try #require(
+        NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: 10, pixelsHigh: 10, bitsPerSample: 8,
+            samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+    for y in 0..<10 {
+        for x in 0..<10 {
+            let drawn = (3..<7).contains(x) && (1..<3).contains(y)
+            bitmap.setColor(
+                NSColor(deviceRed: 0, green: 0, blue: 0, alpha: drawn ? 1 : 0), atX: x, y: y)
+        }
+    }
+    let image = NSImage(size: NSSize(width: 10, height: 10))
+    image.addRepresentation(bitmap)
+
+    var configuration = CursorOverlay.Configuration()
+    configuration.image = image
+    configuration.size = 100
+    configuration.offset = .zero
+    // The square spans x 0...100 and y -100...0 when the cursor is at zero.
+    let frame = configuration.visibleFrame(forCursor: .zero)
+    #expect(abs(frame.minX - 30) < 0.001 && abs(frame.maxX - 70) < 0.001)
+    #expect(abs(frame.maxY + 10) < 0.001 && abs(frame.minY + 30) < 0.001)
+}

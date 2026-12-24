@@ -5,13 +5,16 @@ let package = Package(
     name: "Gilbert",
     platforms: [.macOS(.v14)],
     products: [
-        .library(name: "CursorOverlay", targets: ["CursorOverlay"])
+        .library(name: "CursorOverlay", targets: ["CursorOverlay"]),
+        .library(name: "PromptBox", targets: ["PromptBox"]),
     ],
     targets: [
         .target(name: "CursorOverlay"),
+        .target(name: "PromptBox"),
         .executableTarget(
-            name: "CursorOverlayDemo", dependencies: ["CursorOverlay"],
+            name: "CursorOverlayDemo", dependencies: ["CursorOverlay", "PromptBox"],
             resources: [.copy("Resources")]),
         .testTarget(name: "CursorOverlayTests", dependencies: ["CursorOverlay"]),
+        .testTarget(name: "PromptBoxTests", dependencies: ["PromptBox"]),
     ]
 )

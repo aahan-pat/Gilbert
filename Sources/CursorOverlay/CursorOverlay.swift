@@ -8,7 +8,11 @@ import QuartzCore
 public final class CursorOverlay: NSObject {
     public struct Configuration {
         /// Image to show. When nil, a plain dot is drawn instead.
-        public var image: NSImage?
+        public var image: NSImage? {
+            didSet { artwork = image.flatMap(Artwork.bounds(of:)) ?? Artwork.full }
+        }
+        /// The part of the square that is drawn on, as fractions of its size.
+        private var artwork = Artwork.full
         /// Keeps hard pixel edges instead of smoothing the image when it is resized.
         public var isPixelArt = false
         /// Longest side of the image, or diameter of the dot, in points.
@@ -45,6 +49,17 @@ public final class CursorOverlay: NSObject {
             image?.representations.lazy.compactMap { $0 as? NSBitmapImageRep }.first
         }
 
+        /// Where the visible part of the image rests for a given cursor position, in
+        /// screen coordinates. Leaves out any see-through margin around the drawing.
+        public func visibleFrame(forCursor cursor: CGPoint) -> CGRect {
+            let center = restingPoint(forCursor: SIMD2(cursor.x, cursor.y))
+            let side = scaledSize
+            return CGRect(
+                x: center.x - side / 2 + artwork.minX * side,
+                y: center.y - side / 2 + artwork.minY * side,
+                width: artwork.width * side, height: artwork.height * side)
+        }
+
         /// Where the overlay's center should rest for a given cursor position.
         /// Screen coordinates start at the bottom left, so moving down subtracts.
         func restingPoint(forCursor cursor: SIMD2<Double>) -> SIMD2<Double> {
@@ -62,6 +77,23 @@ public final class CursorOverlay: NSObject {
     }
 
     public private(set) var isRunning = false
+
+    /// Called on every frame with the point the image is following from. It trails the
+    /// real cursor by the same amount as the image, so anything placed relative to it
+    /// moves together with the image.
+    public var onMove: ((CGPoint) -> Void)?
+
+    /// Keeps frames coming while the image is at rest. Turn this on only while
+    /// something else depends on `onMove`.
+    public var staysAwake = false {
+        didSet { if staysAwake { resume() } }
+    }
+
+    /// The point `onMove` reports, available at any time while running.
+    public var trailingPoint: CGPoint {
+        let rest = configuration.restingPoint(forCursor: .zero)
+        return CGPoint(x: spring.position.x - rest.x, y: spring.position.y - rest.y)
+    }
 
     private var windows: [OverlayWindow] = []
     private var displayLink: CADisplayLink?
@@ -172,8 +204,9 @@ public final class CursorOverlay: NSObject {
 
         if spring.isSettled(at: target) {
             spring.snap(to: target)
-            link.isPaused = true
+            link.isPaused = !staysAwake
         }
         windows.forEach { $0.moveDot(to: spring.position) }
+        onMove?(trailingPoint)
     }
 }
