@@ -27,7 +27,7 @@ cd Gilbert
 swift run Gilbert
 ```
 
-The first run takes longer because it builds everything. The cat then appears beside your cursor, and an icon appears in the menu bar. To quit, use that icon or press `Control + C` in Terminal.
+The first run takes longer because it builds everything. The cat then appears beside your cursor, and an icon appears in the menu bar. To quit, type `/exit` in the chat, use that icon, or press `Control + C` in Terminal.
 
 ## Use it
 
@@ -37,7 +37,8 @@ The first run takes longer because it builds everything. The cat then appears be
 | Show or hide the cat | `` Option + ` `` (the key above Tab) |
 | Send a question | Return |
 | Stop an answer | Escape |
-| Close and forget the conversation | Escape again, or `/exit` |
+| Close and forget the conversation | Escape again |
+| Quit Gilbert | `/exit`, or Quit in the menu bar menu |
 | Start a new conversation | `/new` or `Cmd + N` |
 | Change settings | `/settings` or `Cmd + ,` |
 | Copy the latest answer | `Cmd + C` |
@@ -50,7 +51,7 @@ Most of these keys can be changed under **Keys** in the settings.
 
 ## Install it as an app
 
-1. In this folder, run `Packaging/build-app.sh`. It takes about a minute the first time and makes `build/Gilbert.app`.
+1. In this folder, run `./build-app.sh`. It takes about a minute the first time and makes `build/Gilbert.app`. Add `--v` to have it explain each step.
 2. Quit any copy of Gilbert that's running, then drag the app into Applications and open it. It has no Dock icon; look for it in the menu bar.
 3. To start it with your Mac, type `/settings` and turn on **Open at login** under **Cat**.
 

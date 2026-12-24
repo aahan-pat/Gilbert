@@ -112,6 +112,7 @@ final class GilbertApp: NSObject, NSApplicationDelegate {
             chat.showsUsageDetails = false
             if !settingsMenu.isFocused { settingsMenu.close(.left) }
         }
+        promptBox.onExit = { NSApp.terminate(nil) }
         promptBox.onOpenSettings = { [weak self] in self?.openSettings() }
         promptBox.onType = { [weak self] in self?.settingsMenu.close(.left) }
     }

@@ -18,6 +18,8 @@ public final class PromptBox: NSObject {
     public var onRemoveAttachment: (() -> Void)?
     /// Called when /settings is typed.
     public var onOpenSettings: (() -> Void)?
+    /// Called when /exit is typed, after closing. The app should quit.
+    public var onExit: (() -> Void)?
     /// Called when /usage is typed.
     public var onShowUsage: (() -> Void)?
     /// Called whenever the line being typed changes because of the user.
@@ -261,7 +263,10 @@ public final class PromptBox: NSObject {
         }
         switch Command(question) {
         case .new: return startNewConversation()
-        case .exit: return close()
+        case .exit:
+            close()
+            onExit?()
+            return
         case .settings:
             clearTyping()
             updateLayout()

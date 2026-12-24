@@ -44,7 +44,7 @@ The app can read and control the apps you allowed. If it's a terminal app, so ca
 
 ## 3. Restart
 
-Quit Gilbert from its menu bar icon, then start it again. If you use `swift run` and that isn't enough, quit and reopen the terminal app too.
+Quit Gilbert by typing `/exit` in the chat, then start it again. If you use `swift run` and that isn't enough, quit and reopen the terminal app too.
 
 ## 4. Check the app you're highlighting in
 

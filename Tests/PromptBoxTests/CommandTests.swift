@@ -35,7 +35,7 @@ import Testing
     #expect(questions == ["hello", "/news today?"])
 }
 
-@MainActor @Test func exitClosesTheTextbox() throws {
+@MainActor @Test func exitClosesTheTextboxAndQuits() throws {
     _ = NSApplication.shared
     let screen = try #require(NSScreen.screens.first).visibleFrame
     let start = NSPoint(x: screen.midX, y: screen.midY)
@@ -44,10 +44,15 @@ import Testing
     var ends = 0
     box.onSubmit = { _ in questions += 1 }
     box.onEnd = { ends += 1 }
+    var exits = 0
+    box.onExit = {
+        exits += 1
+        #expect(!box.isVisible && !box.hasConversation)
+    }
 
     box.show(textStart: start)
     submit("/exit", to: box)
-    #expect(!box.isVisible && ends == 0 && questions == 0)
+    #expect(!box.isVisible && ends == 0 && questions == 0 && exits == 1)
 
     box.show(textStart: start)
     #expect(box.textView.string.isEmpty)
@@ -55,7 +60,7 @@ import Testing
     box.finishAnswer()
     submit("/exit", to: box)
     #expect(!box.isVisible && !box.hasConversation)
-    #expect(ends == 1 && questions == 1)
+    #expect(ends == 1 && questions == 1 && exits == 2)
 }
 
 @MainActor @Test func settingsIsACommandAndNotAQuestion() {

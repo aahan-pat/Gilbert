@@ -241,7 +241,7 @@ The textbox shows the same default message for all of these: `errorMessage` in `
 
 ## Packaging
 
-`Packaging/build-app.sh` builds `build/Gilbert.app`, which isn't kept in git.
+`./build-app.sh` builds `build/Gilbert.app`, which isn't kept in git. With `--v` it explains each step and shows all output; otherwise it only shows output when something fails.
 
 - **`Info.plist`** has the version number and the app's ID. The ID must stay the same, because macOS ties permissions and opening at login to it.
 - **`make-icon.swift`** draws the icon from `cursor.png`, so new art changes the icon too.
