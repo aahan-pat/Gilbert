@@ -46,7 +46,9 @@ finish() {
 }
 trap finish EXIT
 
-print -P "%BBuilding Gilbert $version (build $build)%b"
+mode=""
+if $verbose; then mode=" %F{cyan}[verbose mode]%f"; fi
+print -P "%BBuilding Gilbert $version (build $build)%b$mode"
 
 step 1 "Compiling the code"
 explain "Turning the Swift code into a program that's optimized for everyday use."
