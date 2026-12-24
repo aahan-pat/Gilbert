@@ -2,6 +2,7 @@ import AppKit
 import Assistant
 import CursorOverlay
 import PromptBox
+import SelectedText
 
 /// The Resources folder: images are in img, fonts are in font.
 let resources = (Bundle.module.resourceURL ?? Bundle.module.bundleURL)
@@ -14,6 +15,10 @@ final class DemoApp: NSObject, NSApplicationDelegate {
     private let promptBox = DemoApp.makePromptBox()
     private let assistant: any Assistant = DemoApp.makeAssistant()
     private var answering: Task<Void, Never>?
+    /// Goes with the next question.
+    private var highlight: Highlight?
+    /// Already part of this conversation, so it isn't sent again while still highlighted.
+    private var sentHighlight: Highlight?
     /// Stopping, resetting and preparing happen in order, before the next question is sent.
     private var upkeep: Task<Void, Never>?
     private var quitSignals: [any DispatchSourceSignal] = []
@@ -45,6 +50,7 @@ final class DemoApp: NSObject, NSApplicationDelegate {
 
         setUpOverlay()
         setUpPromptBox()
+        setUpHighlights()
         quitCleanlyOnSignals()
         print("Cursor overlay is running. Press Control-C here to quit.")
     }
@@ -118,6 +124,7 @@ final class DemoApp: NSObject, NSApplicationDelegate {
         configuration.dimmedOpacity = TextSettings.dimmedOpacity
         configuration.questionMarker = TextSettings.questionMarker
         configuration.answerMarker = TextSettings.answerMarker
+        configuration.attachmentMarker = TextSettings.highlightMarker
         configuration.waitingMarkers = TextSettings.waitingMarkers
         configuration.glowStrength = TextSettings.glowStrength
         configuration.waitingWords = TextSettings.waitingWords
@@ -127,8 +134,10 @@ final class DemoApp: NSObject, NSApplicationDelegate {
     private func setUpPromptBox() {
         promptBox.onSubmit = { [weak self] question in self?.ask(question) }
         promptBox.onStop = { [weak self] in self?.stopAnswering() }
+        promptBox.onRemoveAttachment = { [weak self] in self?.highlight = nil }
         promptBox.onEnd = { [weak self] in
             guard let self else { return }
+            sentHighlight = nil
             answering?.cancel()
             answering = nil
             afterUpkeep { await $0.reset() }
@@ -156,12 +165,49 @@ final class DemoApp: NSObject, NSApplicationDelegate {
         }
     }
 
+    private func setUpHighlights() {
+        guard AssistantSettings.usesHighlightedText, !SelectionReader.isAllowed else { return }
+        SelectionReader.askForPermission()
+        print(
+            "To use highlighted text, add \(SelectionReader.permissionHolder) to",
+            "System Settings > Privacy & Security > \(SelectionReader.settingsPage),",
+            "then restart Gilbert.")
+    }
+
+    /// Notes what's highlighted, to go with the next question. Call this before the
+    /// textbox takes the keyboard.
+    private func pickUpHighlight() {
+        guard AssistantSettings.usesHighlightedText, !promptBox.isAnswering else { return }
+        let app = NSWorkspace.shared.frontmostApplication?.localizedName ?? "this app"
+        promptBox.notice = nil
+        var found: Highlight?
+        switch SelectionReader.read() {
+        case .text(let text):
+            found = Highlight(text, limit: AssistantSettings.highlightLimit)
+        case .nothing:
+            print("No highlighted text found in \(app).")
+        case .notAllowed:
+            promptBox.notice =
+                "Can't see highlighted text in \(app). Allow it for "
+                + "\(SelectionReader.permissionHolder) in \(SelectionReader.settingsPage)."
+        }
+        if let found, found != sentHighlight {
+            highlight = found
+        } else if !promptBox.hasConversation {
+            highlight = nil
+        }
+        promptBox.attachment = highlight?.summary
+    }
+
     private func ask(_ question: String) {
+        let message = highlight?.message(with: question) ?? question
+        sentHighlight = highlight ?? sentHighlight
+        highlight = nil
         answering = Task { [assistant, promptBox, upkeep] in
             await upkeep?.value
             guard !Task.isCancelled else { return }
             do {
-                for try await piece in await assistant.ask(question) {
+                for try await piece in await assistant.ask(message) {
                     guard !Task.isCancelled else { return }
                     promptBox.appendAnswer(piece)
                 }
@@ -169,6 +215,7 @@ final class DemoApp: NSObject, NSApplicationDelegate {
                 promptBox.finishAnswer()
             } catch {
                 guard !Task.isCancelled else { return }
+                sentHighlight = nil  // It may not have arrived, so allow it again.
                 print("Claude isn't working: \(error.localizedDescription)")
                 promptBox.finishAnswer(note: AssistantSettings.errorMessage)
             }
@@ -200,8 +247,11 @@ final class DemoApp: NSObject, NSApplicationDelegate {
     @objc private func togglePromptBox() {
         if promptBox.isVisible {
             // Clicking another app leaves a conversation open, so come back to it first.
-            if promptBox.isFocused { promptBox.hide() } else { promptBox.focus() }
+            if promptBox.isFocused { return promptBox.hide() }
+            pickUpHighlight()
+            promptBox.focus()
         } else {
+            pickUpHighlight()
             let follow = TextSettings.followsCursor && overlay.isRunning
             promptBox.show(
                 textStart: textStart(

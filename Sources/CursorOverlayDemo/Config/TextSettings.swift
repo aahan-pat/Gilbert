@@ -52,6 +52,8 @@ enum TextSettings {
     /// symbols; others appear in a standard font.
     static let questionMarker = ">"
     static let answerMarker = "*"
+    /// In front of the line showing which highlighted text goes with a question.
+    static let highlightMarker = "+"
     /// The waiting animation, one step after another.
     static let waitingMarkers = ["·", "+", "*", "+"]
     /// One of these is picked for each question. Keep them short so the line fits.

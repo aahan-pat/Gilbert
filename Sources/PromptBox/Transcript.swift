@@ -23,6 +23,14 @@ final class Transcript {
 
     func use(dark: Bool) { self.dark = dark }
 
+    /// A line about something that was sent along with the question after it.
+    func addAttachment(_ text: String) {
+        startLine()
+        add(
+            style.configuration.attachmentMarker + "\t" + style.drawable(text),
+            color: style.dimmed(dark: dark), marked: true)
+    }
+
     func addQuestion(_ text: String) {
         latestAnswer = ""
         startLine()

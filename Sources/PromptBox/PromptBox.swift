@@ -13,6 +13,9 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
     /// Called with the question when Return is pressed. Not called for blank text. Follow
     /// with `appendAnswer` and then `finishAnswer`.
     public var onSubmit: ((String) -> Void)?
+    /// Called when the attachment is dropped without being sent: by pressing Delete on an
+    /// empty line, starting over or closing.
+    public var onRemoveAttachment: (() -> Void)?
     /// Called when Escape stops an answer.
     public var onStop: (() -> Void)?
     /// Called whenever the text disappears, even if the conversation is kept.
@@ -26,6 +29,24 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
     public var hasConversation: Bool { !transcript.isEmpty }
     public private(set) var isAnswering = false
 
+    /// A short line above the typing line, saying what will be sent along with the next
+    /// question. Cleared once it's sent, or when the conversation is closed.
+    public var attachment: String? {
+        didSet {
+            if attachment != oldValue { updateAttachment() }
+        }
+    }
+
+    /// A short message in the same place when there is no attachment. It isn't sent, and
+    /// goes away with the next question.
+    public var notice: String? {
+        didSet {
+            if notice != oldValue { updateAttachment() }
+        }
+    }
+
+    private var attachmentText: String? { attachment ?? notice }
+
     let configuration: Configuration
     let style: TextStyle
     var width: Double { configuration.textWidth + Self.inset * 2 + Self.scrollerWidth }
@@ -36,6 +57,7 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
     let textView: PixelTextView
     let caret: CaretView
     private let marker: PixelTextView
+    let attachmentView: PixelTextView
     private let status: StatusLine
     private let document = FlippedView()
     private let scrollView = NSScrollView()
@@ -58,12 +80,14 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
         textView = PixelTextView(
             wrapWidth: width - style.indent, inset: Self.inset, editable: true)
         marker = PixelTextView(wrapWidth: style.indent, inset: Self.inset, editable: false)
+        attachmentView = PixelTextView(wrapWidth: width, inset: Self.inset, editable: false)
         status = StatusLine(
             style: style, words: configuration.waitingWords, wrapWidth: width, inset: Self.inset)
         caret = CaretView(height: style.caretHeight)
         super.init()
 
         marker.isSelectable = false
+        attachmentView.isSelectable = false
         textView.defaultParagraphStyle = style.paragraph
         textView.delegate = self
         textView.addSubview(caret)
@@ -74,7 +98,9 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
             panel.makeFirstResponder(textView)
             textView.keyDown(with: event)
         }
-        for view in [transcript.view, marker, textView, status.view] { document.addSubview(view) }
+        for view in [transcript.view, attachmentView, marker, textView, status.view] {
+            document.addSubview(view)
+        }
 
         scrollView.drawsBackground = false
         scrollView.hasVerticalScroller = true
@@ -142,11 +168,13 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
     /// Hides the text and forgets the conversation.
     public func close() {
         hide()
+        removeAttachment()
         forgetConversation()
     }
 
     /// Forgets the conversation and stays open for a new one.
     private func startNewConversation() {
+        removeAttachment()
         forgetConversation()
         startFresh()
         updateLayout()
@@ -188,8 +216,32 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
         dimmed[.foregroundColor] = style.dimmed(dark: dark)
         marker.show(NSAttributedString(string: configuration.questionMarker, attributes: dimmed))
         transcript.use(dark: dark)
+        drawAttachment()
         caret.color = style.color(dark: dark)
         scrollView.scrollerKnobStyle = dark ? .light : .dark
+    }
+
+    private func removeAttachment() {
+        guard attachment != nil else { return }
+        attachment = nil
+        onRemoveAttachment?()
+    }
+
+    private func updateAttachment() {
+        drawAttachment()
+        updateLayout()
+        scrollToEnd()
+    }
+
+    private func drawAttachment() {
+        var attributes = style.attributes(dark: dark)
+        attributes[.foregroundColor] =
+            attachment == nil ? style.accent(dark: dark) : style.dimmed(dark: dark)
+        attributes[.paragraphStyle] = style.markedParagraph
+        let line = attachmentText.map {
+            configuration.attachmentMarker + "\t" + style.drawable($0)
+        }
+        attachmentView.show(NSAttributedString(string: line ?? "", attributes: attributes))
     }
 
     // MARK: - Conversation
@@ -207,6 +259,9 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
         default: break
         }
         clearTyping()
+        if let attachment { transcript.addAttachment(attachment) }
+        attachment = nil
+        notice = nil
         transcript.addQuestion(question)
         isAnswering = true
         status.start(dark: dark)
@@ -310,10 +365,15 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
     /// Height of everything, including what is scrolled out of view.
     private var documentHeight: Double {
         let typing = isAnswering ? 0 : textView.textHeight
-        return transcriptHeight + max(configuration.lineHeight, typing) + Self.inset * 2
+        return typingTop + max(configuration.lineHeight, typing) + Self.inset * 2
     }
 
     private var transcriptHeight: Double { transcript.isEmpty ? 0 : transcript.view.textHeight }
+
+    /// Where the line being typed starts.
+    private var typingTop: Double {
+        transcriptHeight + (attachmentText == nil ? 0 : attachmentView.textHeight)
+    }
 
     /// Grows upward from the origin until the line limit, then stops and scrolls.
     private func windowFrame() -> NSRect {
@@ -343,12 +403,16 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
         scrollView.frame = visible
 
         let line = configuration.lineHeight + Self.inset * 2
-        let bottom = transcriptHeight
+        let bottom = typingTop
         let textWidth = configuration.textWidth + Self.inset * 2
         document.frame = NSRect(x: 0, y: 0, width: width, height: documentHeight)
         // Frames overlap by the inset, which only holds glow, so lines stay evenly spaced.
         transcript.view.frame = NSRect(
             x: 0, y: 0, width: textWidth, height: transcriptHeight + Self.inset * 2)
+        attachmentView.frame = NSRect(
+            x: 0, y: transcriptHeight, width: textWidth,
+            height: bottom - transcriptHeight + Self.inset * 2)
+        attachmentView.isHidden = attachmentText == nil
         marker.frame = NSRect(
             x: 0, y: bottom, width: style.indent + Self.inset * 2, height: line)
         textView.frame = NSRect(
@@ -479,6 +543,10 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
             return true
         case #selector(NSResponder.cancelOperation(_:)):
             escape()
+            return true
+        case #selector(NSResponder.deleteBackward(_:))
+        where textView.string.isEmpty && attachment != nil:
+            removeAttachment()
             return true
         default:
             return false

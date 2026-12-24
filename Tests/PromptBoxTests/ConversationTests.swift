@@ -141,6 +141,50 @@ private let area = NSRect(x: 0, y: 0, width: 1500, height: 900)
     #expect(ends == 1 && questions == 1)
 }
 
+@MainActor @Test func attachmentsAppearAboveTheQuestionThenJoinTheConversation() {
+    let box = makeBox()
+    let height = box.panel.frame.height
+    box.attachment = "\"some text\""
+    #expect(Double(box.panel.frame.height - height) == box.configuration.lineHeight)
+    #expect(box.attachmentView.string == "+\t\"some text\"")
+    #expect(box.attachmentView.frame.minY < box.textView.frame.minY)
+    #expect(!box.hasConversation)
+
+    submit("explain", to: box)
+    #expect(box.attachment == nil && box.attachmentView.isHidden)
+    #expect(box.transcript.view.string == "+\t\"some text\"\n>\texplain")
+}
+
+@MainActor @Test func noticesAreShownButNotKept() {
+    let box = makeBox()
+    box.notice = "a problem"
+    #expect(box.attachmentView.string == "+\ta problem" && !box.attachmentView.isHidden)
+    submit("hello", to: box)
+    #expect(box.notice == nil && box.attachmentView.isHidden)
+    #expect(box.transcript.view.string == ">\thello")
+}
+
+@MainActor @Test func attachmentsCanBeRemoved() {
+    let box = makeBox()
+    var removed = 0
+    box.onRemoveAttachment = { removed += 1 }
+    func delete() { box.textView.doCommand(by: #selector(NSResponder.deleteBackward(_:))) }
+
+    box.attachment = "text"
+    box.textView.insertText("a", replacementRange: NSRange(location: NSNotFound, length: 0))
+    delete()
+    #expect(box.attachment != nil && removed == 0)  // Only deleted the letter.
+    delete()
+    #expect(box.attachment == nil && removed == 1)
+
+    for command in ["/new", "/exit"] {
+        box.attachment = "text"
+        submit(command, to: box)
+        #expect(box.attachment == nil)
+    }
+    #expect(removed == 3)  // The app must know, or it would still send the text.
+}
+
 @MainActor @Test func longAnswersScrollAndKeepTheReadersPlace() {
     let box = makeBox()
     submit("hello", to: box)

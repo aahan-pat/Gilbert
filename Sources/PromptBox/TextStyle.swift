@@ -24,6 +24,8 @@ extension PromptBox {
         public var questionMarker = ">"
         /// Shown in front of answers.
         public var answerMarker = "*"
+        /// Shown in front of a line about something sent along with the question.
+        public var attachmentMarker = "+"
         /// The waiting animation, one step after another.
         public var waitingMarkers = ["·", "+", "*", "+"]
         /// One of these is shown while waiting for an answer.
@@ -72,7 +74,10 @@ struct TextStyle {
 
         let attributes: [NSAttributedString.Key: Any] = [.font: font]
         let markers =
-            [configuration.questionMarker, configuration.answerMarker]
+            [
+                configuration.questionMarker, configuration.answerMarker,
+                configuration.attachmentMarker,
+            ]
             + configuration.waitingMarkers
         let widths = markers.map {
             ($0 as NSString).size(withAttributes: attributes).width

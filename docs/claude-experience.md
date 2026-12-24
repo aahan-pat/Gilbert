@@ -51,6 +51,19 @@ Claude often pauses to think before the first word. The cat can make that wait f
 
 These are ideas for later, with custom art. For now the cat always looks the same.
 
+## Highlighted text
+
+Highlight text in any app, press the shortcut and ask about it. A dimmed line above the question shows what will be sent:
+
+```text
++ "The mitochondria i..." 42 words
+> explain this
+```
+
+- Press Delete on an empty line to leave it out.
+- The same text isn't sent twice in one conversation. Highlight something else and press the shortcut to add it.
+- Nothing is sent until you press Return.
+
 ## Voice and length
 
 There's room for about 8 lines of roughly 30 letters. Answers should be written for that space:
@@ -67,7 +80,6 @@ m5x7 only covers a limited set of characters. macOS fills in the rest (emoji, ma
 
 | Idea | What it adds | Watch out for |
 |---|---|---|
-| **Ask about selected text** | "Explain this" on anything | Needs Accessibility permission |
 | **Ask about the clipboard** | A simpler version of the above | Clipboards can hold passwords; only on request |
 | **Ask about the screen** | "What does this error mean?" | Needs Screen Recording permission; sends a picture of your screen |
 | **Web search** | Current answers | Slower; uses more of the plan; means turning on one Claude Code tool |

@@ -30,6 +30,7 @@ Sources/
 │   ├── SavedConversations.swift # deletes saved conversations when they're closed
 │   └── AssistantError.swift    # the reasons Claude might not be working
 ├── PromptBox/                  # gains an answer area
+├── SelectedText/               # reads highlighted text from other apps
 ├── CursorOverlay/              # unchanged
 └── CursorOverlayDemo/
     └── Config/
@@ -170,9 +171,19 @@ The rule: if it's on screen, Claude remembers it. Normally the open process does
 
 The textbox shows the same default message for all of these: `errorMessage` in `AssistantSettings.swift`. The exact reason, from `AssistantError.swift`, is printed in Terminal.
 
+## Highlighted text
+
+`SelectionReader` asks the app in use for its highlighted text through macOS's Accessibility features, just before the textbox takes the keyboard. `Highlight` trims it, cuts it to `highlightLimit` and labels it for Claude.
+
+- **Permission.** On macOS 27.3 and later: System Settings > Privacy & Security > System & App Protection Override, where **Choose Apps** limits it to the apps you pick. Before that: Accessibility. With `swift run`, the permission belongs to the app Gilbert was started from, such as Terminal, and covers everything run there. Gilbert names that app in the textbox when the permission is missing. A packaged app would have its own.
+- **App differences.** Ordinary text fields share their highlighted text directly (**tested**). Web pages use a separate method, and Electron apps such as VS Code have to be asked to turn sharing on, so the first try may find nothing (both **untested**).
+- **Unresponsive apps.** Each request gives up after a quarter of a second.
+- **Untrusted text.** Highlighted text can come from anywhere. Claude has no tools and is told not to follow instructions in it. An `@` path inside it can't read files or list folders, because of the `deny` setting (**tested**).
+
 ## Privacy
 
 - Submitted questions are sent to Anthropic, just as in Claude Code. Nothing is sent before you press Return.
+- Highlighted text is read only when the shortcut is pressed, shown before it's sent, and sent only with a question. Password fields are skipped.
 - Claude Code saves each open conversation in `~/.claude/projects`. Gilbert deletes it when the conversation is closed or replaced with `/new`, or Gilbert quits. If Gilbert crashes, it's deleted the next time Gilbert starts.
 - Gilbert doesn't write questions or answers to a log.
 - There are no secrets to store, so none can end up in the public repo.
