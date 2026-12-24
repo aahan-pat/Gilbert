@@ -4,13 +4,17 @@ When it works, the text you highlighted appears above the line you type on as so
 
 ## 1. Find out which app needs permission
 
-macOS gives the permission to **the app you start Gilbert from**, not to Gilbert. If you type `swift run Gilbert` in Terminal, that's Terminal. If you use another terminal app, or the terminal inside VS Code, it's that app.
+If you installed Gilbert as an app, it's **Gilbert** itself.
 
-If the permission is missing, Gilbert names the right app in the terminal when it starts:
+With `swift run`, macOS gives the permission to **the app you start Gilbert from**, not to Gilbert. If you type `swift run Gilbert` in Terminal, that's Terminal. If you use another terminal app, or the terminal inside VS Code, it's that app.
+
+If the permission is missing, the menu bar icon turns into a warning triangle, and its menu names the right app:
 
 ```
-To use highlighted text, add Terminal to System Settings > Privacy & Security > ...
+To use highlighted text, add Gilbert to ...
 ```
+
+Choosing that message opens Privacy & Security in System Settings.
 
 ## 2. Give it permission
 
@@ -36,11 +40,11 @@ This lets it read from every app, because these versions can't limit it to some.
 
 ### What you're allowing
 
-Anything else you run from that app gets the same permission, and can read and control the apps you allowed. Gilbert only reads highlighted text, and only when you open it. No other permission is needed, such as Screen Recording or Full Disk Access.
+The app can read and control the apps you allowed. If it's a terminal app, so can anything else you run there. Gilbert only reads highlighted text, and only when you open it. No other permission is needed, such as Screen Recording or Full Disk Access.
 
 ## 3. Restart
 
-Press Control-C in the terminal to quit Gilbert, then start it again. If that isn't enough, quit and reopen the terminal app too.
+Quit Gilbert from its menu bar icon, then start it again. If you use `swift run` and that isn't enough, quit and reopen the terminal app too.
 
 ## 4. Check the app you're highlighting in
 
@@ -57,11 +61,11 @@ Other apps vary. To check your permission, try Notes first: if it works there, t
 
 | Message | Meaning |
 |---|---|
-| `To use highlighted text, add ... to System Settings` | Permission is missing. Go to step 2. |
+| `To use highlighted text, add ...` | Permission is missing. Go to step 2. |
 | `Can't see highlighted text in ...` | Permission doesn't cover this app. On macOS 27.3 or later, add it under **Choose Apps**. |
 | `No highlighted text found in ...` | Nothing was highlighted, or the app doesn't share it. Go to step 4. |
 
-The first and last appear in the terminal, and the second in the chat.
+The first is in the menu bar menu, the second in the chat, and the last only in the terminal.
 
 ## Still nothing?
 

@@ -1,6 +1,7 @@
 import Foundation
 
-/// What went wrong. The app prints this in Terminal and shows its own default message.
+/// What went wrong. The app shows this in the menu bar menu, and its own
+/// default message in the textbox.
 public enum AssistantError: LocalizedError, Equatable {
     case notInstalled
     case signedOut

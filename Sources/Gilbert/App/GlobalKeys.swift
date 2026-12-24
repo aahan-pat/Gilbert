@@ -9,23 +9,30 @@ final class GlobalKeys {
 
     private struct Entry {
         let setting: KeySetting
+        let source: Problems.Source
         let item: MenuItem
         /// Completes "Press Option + Tab to ...".
         let purpose: String
     }
 
     private let store: SettingsStore
+    private let problems: Problems
+    /// Opens the place to choose another key.
+    var onFix: (() -> Void)?
     private var entries: [Entry] = []
     private var hotKeys: [KeySetting: HotKey] = [:]
     private var isRestoring = false
 
-    init(store: SettingsStore) {
+    init(store: SettingsStore, problems: Problems) {
         self.store = store
+        self.problems = problems
     }
 
     /// Adds a key. It starts working after `register()`.
-    func add(_ setting: KeySetting, item: MenuItem, purpose: String) {
-        entries.append(Entry(setting: setting, item: item, purpose: purpose))
+    func add(
+        _ setting: KeySetting, source: Problems.Source, item: MenuItem, purpose: String
+    ) {
+        entries.append(Entry(setting: setting, source: source, item: item, purpose: purpose))
     }
 
     /// Starts using every key that isn't in use yet.
@@ -60,14 +67,18 @@ final class GlobalKeys {
     private func register(_ entry: Entry) {
         let text = store.settings[keyPath: entry.setting]
         guard let shortcut = Shortcut(text) else {
-            return print("\"\(text)\" isn't a key Gilbert can use.")
+            return problems.report(
+                "\"\(text)\" isn't a key Gilbert can use.", from: entry.source, fix: onFix)
         }
         entry.item.keyEquivalent = shortcut.menuKey
         entry.item.keyEquivalentModifierMask = shortcut.modifiers
         hotKeys[entry.setting] = HotKey(shortcut) { [item = entry.item] in item.choose() }
         if hotKeys[entry.setting] == nil {
-            print("Can't use \(shortcut.name). Another app or copy of Gilbert may be using it.")
+            problems.report(
+                "Can't use \(shortcut.name). Another app or copy of Gilbert may be using it.",
+                from: entry.source, fix: onFix)
         } else {
+            problems.clear(entry.source)
             print("Press \(shortcut.name) to \(entry.purpose).")
         }
     }

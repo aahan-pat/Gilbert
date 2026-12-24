@@ -9,7 +9,7 @@ Gilbert is a small pixel cat that follows your cursor on macOS. Press a shortcut
 - **Your own Claude Code.** Gilbert uses the Claude Code app already on your Mac and its sign-in, so there's no API key to set up.
 - **Answers only.** Claude can't open files, run commands or search the web from Gilbert.
 
-Gilbert is a personal project and still in development. For now it runs from Terminal rather than as a packaged app.
+Gilbert is a personal project and still in development. You can run it from Terminal or build it as an app.
 
 ## What you need
 
@@ -48,16 +48,28 @@ Commands turn blue once you've typed them in full, so you can tell they won't be
 
 Most of these keys can be changed under **Keys** in the settings.
 
+## Install it as an app
+
+1. In this folder, run `Packaging/build-app.sh`. It takes about a minute the first time and makes `build/Gilbert.app`.
+2. Quit any copy of Gilbert that's running, then drag the app into Applications and open it. It has no Dock icon; look for it in the menu bar.
+3. To start it with your Mac, type `/settings` and turn on **Open at login** under **Cat**.
+
+If something needs your attention, the menu bar icon turns into a warning triangle and the menu says what's wrong. Opening the app again brings up the chat.
+
+To update, run the script again and replace the app in Applications. Your settings are kept.
+
+The script signs the app with a free certificate it makes in your login keychain, so macOS recognizes new versions as the same app. This only works on your own Mac. Other people's Macs will block the app unless it's signed with an Apple Developer account.
+
 ## Highlighted text
 
-This needs a macOS permission, which belongs to the app you start Gilbert from, such as Terminal. Without it, everything else still works.
+This needs a macOS permission. If you installed Gilbert as an app, it belongs to Gilbert. With `swift run`, it belongs to the app you ran that in, such as Terminal. Without it, everything else still works.
 
 - **macOS 27.3 or later:** go to System Settings > Privacy & Security > System & App Protection Override and add that app. Use **Choose Apps** to pick only the apps Gilbert should read from.
 - **Earlier versions:** turn that app on in System Settings > Privacy & Security > Accessibility.
 
 Then restart Gilbert.
 
-This permission is powerful: anything else you run from that app can also read and control the apps you allow. To do without it, turn off **Use highlighted text** in `/settings`.
+This permission is powerful: if you give it to Terminal, anything else you run there can also read and control the apps you allow. Installing Gilbert as an app avoids that. To do without it, turn off **Use highlighted text** in `/settings`.
 
 It works in Chrome and Notes. In VS Code, first set `editor.accessibilitySupport` to `on` in its settings. Some apps, including some terminals, don't share their highlighted text at all.
 
@@ -87,7 +99,7 @@ To use your own image, put it in `Sources/Gilbert/Resources/img` and set `imageF
 
 ## If something goes wrong
 
-- **"Claude isn't working right now."** The reason is printed in Terminal. If you're signed out, run `claude` and type `/login`.
+- **"Claude isn't working right now."** The menu bar menu shows the reason. If you're signed out, run `claude` and type `/login`.
 - **The shortcut does nothing.** Another app or another copy of Gilbert may be using it. Choose Settings from the menu bar icon and pick a new one under Keys. The AltTab app, for example, also uses `Option + Tab`.
 - **Claude Code isn't found.** Run `which claude` and add the result to `claudeLocations` in `AssistantSettings.swift`.
 
@@ -124,3 +136,7 @@ The [`docs`](docs) folder has more: the [build plan](docs/claude-plan.md), [how 
 
 - [m5x7](https://managore.itch.io/m5x7) by Daniel Linssen, CC0
 - [Tiny5](Sources/Gilbert/Resources/font/Tiny5-OFL.txt) and [DotGothic16](Sources/Gilbert/Resources/font/DotGothic16-OFL.txt), under the SIL Open Font License
+
+## License
+
+Gilbert is under the [MIT License](LICENSE). The fonts have their own licenses, listed above.

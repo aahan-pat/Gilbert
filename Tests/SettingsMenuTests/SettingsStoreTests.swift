@@ -87,3 +87,15 @@ import Testing
     #expect(next(1.1, 1) == 1.25 && next(1.1, -1) == 1)
     #expect(next(2, 1) == 2 && next(0.5, -1) == 0.5)
 }
+
+@MainActor @Test func reportsWhetherSavingWorked() {
+    var results: [Bool] = []
+    let file = URL.temporaryDirectory.appending(path: "Gilbert \(UUID())/Settings.json")
+    defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+    for place in [file, URL(filePath: "/dev/null/Settings.json")] {
+        let store = SettingsStore(defaults: Settings(), file: place)
+        store.onSave = { results.append($0 == nil) }
+        store.settings.fontSize = 30
+    }
+    #expect(results == [true, false])
+}

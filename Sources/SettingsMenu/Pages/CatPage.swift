@@ -27,5 +27,12 @@ struct CatPage: View {
         Row(label: "Steadiness") {
             PixelStepper(value: $store.settings.steadiness, range: 4...60, step: 2)
         }
+        if let opensAtLogin = store.opensAtLogin {
+            Row(label: "Open at login") {
+                PixelSwitch(
+                    label: "Open at login",
+                    isOn: Binding(get: { opensAtLogin }, set: { store.onOpensAtLogin?($0) }))
+            }
+        }
     }
 }

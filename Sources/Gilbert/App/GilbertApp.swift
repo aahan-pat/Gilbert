@@ -14,6 +14,7 @@ final class GilbertApp: NSObject, NSApplicationDelegate {
     private let promptBox: PromptBox
     private let chat: Chat
     private let store: SettingsStore
+    private let problems = Problems()
     private let settingsMenu: SettingsMenu
     private lazy var menuBar = MenuBar()
     private let globalKeys: GlobalKeys
@@ -31,16 +32,18 @@ final class GilbertApp: NSObject, NSApplicationDelegate {
         store.fonts = fonts
         settingsMenu = SettingsMenu(store: store)
         promptBox = PromptBox(configuration: store.settings.promptBox)
-        chat = Chat(promptBox: promptBox, store: store)
-        globalKeys = GlobalKeys(store: store)
+        chat = Chat(promptBox: promptBox, store: store, problems: problems)
+        globalKeys = GlobalKeys(store: store, problems: problems)
         super.init()
     }
 
     // MARK: - Starting and quitting
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        if image == nil { print("Can't use \(ImageSettings.imageFile), showing a dot.") }
         connectMenuBarAndKeys()
+        if image == nil {
+            problems.report("Can't use \(ImageSettings.imageFile), showing a dot.", from: .image)
+        }
         connectTextbox()
         connectSettings()
         applyLook()
@@ -49,6 +52,14 @@ final class GilbertApp: NSObject, NSApplicationDelegate {
         chat.highlights.checkPermission()
         quitCleanlyOnSignals()
         print("Gilbert is running. Press Control-C here to quit.")
+    }
+
+    /// Opening the app again while it's running shows the textbox.
+    func applicationShouldHandleReopen(
+        _ sender: NSApplication, hasVisibleWindows: Bool
+    ) -> Bool {
+        if !promptBox.isFocused { toggleTextbox() }
+        return false
     }
 
     /// Closes Claude Code and deletes the saved conversation before quitting.
@@ -78,8 +89,16 @@ final class GilbertApp: NSObject, NSApplicationDelegate {
         menuBar.textboxItem.onChoose = { [weak self] in self?.toggleTextbox() }
         menuBar.catItem.onChoose = { [weak self] in self?.toggleCat() }
         menuBar.settingsItem.onChoose = { [weak self] in self?.openSettings() }
-        globalKeys.add(\.shortcut, item: menuBar.textboxItem, purpose: "open the textbox")
-        globalKeys.add(\.catKey, item: menuBar.catItem, purpose: "show or hide the cat")
+        globalKeys.add(
+            \.shortcut, source: .textboxKey, item: menuBar.textboxItem,
+            purpose: "open the textbox")
+        globalKeys.add(
+            \.catKey, source: .catKey, item: menuBar.catItem, purpose: "show or hide the cat")
+        globalKeys.onFix = { [weak self] in self?.openSettings(showingKeys: true) }
+        problems.onChange = { [weak self] in
+            guard let self else { return }
+            menuBar.show(problems.all)
+        }
     }
 
     private func connectTextbox() {
@@ -105,6 +124,11 @@ final class GilbertApp: NSObject, NSApplicationDelegate {
             applyLook()
             globalKeys.change(from: old)
         }
+        store.onSave = { [weak self] error in
+            guard let error else { self?.problems.clear(.settings); return }
+            self?.problems.report("Couldn't save the settings: \(error)", from: .settings)
+        }
+        store.onOpensAtLogin = { [weak self] in self?.openAtLogin($0) }
         // The keys in use have to be let go, or pressing one couldn't be recorded.
         store.onRecording = { [weak self] in
             guard let self else { return }
@@ -156,13 +180,32 @@ final class GilbertApp: NSObject, NSApplicationDelegate {
     // MARK: - The settings menu
 
     /// Shows the menu, with the textbox left in place to show changes as they're made.
-    private func openSettings() {
+    private func openSettings(showingKeys: Bool = false) {
         let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) }
         guard let area = (screen ?? NSScreen.main)?.visibleFrame else { return }
         promptBox.isPinned = true
         promptBox.isFollowing = false
+        store.opensAtLogin = LoginItem.isAvailable ? LoginItem.isOn : nil
+        if showingKeys { store.showKeys() }
         settingsMenu.open(in: area)
         promptBox.moveAside(from: settingsMenu.frame)
+    }
+
+    private func openAtLogin(_ isOn: Bool) {
+        problems.clear(.login)
+        do {
+            try LoginItem.turn(on: isOn)
+        } catch where !LoginItem.needsApproval {
+            problems.report(
+                "Couldn't change opening at login: \(error.localizedDescription)", from: .login)
+        } catch {}
+        if isOn, LoginItem.needsApproval {
+            problems.report(
+                "Allow Gilbert in System Settings > General > Login Items", from: .login,
+                fix: LoginItem.openSystemSettings)
+            LoginItem.openSystemSettings()
+        }
+        store.opensAtLogin = LoginItem.isOn
     }
 
     private func closedSettings(_ ending: SettingsMenu.Ending) {

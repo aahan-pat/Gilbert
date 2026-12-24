@@ -12,17 +12,19 @@ final class Chat {
 
     private let promptBox: PromptBox
     private let store: SettingsStore
+    private let problems: Problems
     private var answering: Task<Void, Never>?
     /// Stopping, resetting and preparing happen in order, before the next question is sent.
     private var upkeep: Task<Void, Never>?
     /// As of the latest answer.
     private var usage = Usage()
 
-    init(promptBox: PromptBox, store: SettingsStore) {
+    init(promptBox: PromptBox, store: SettingsStore, problems: Problems) {
         self.promptBox = promptBox
         self.store = store
+        self.problems = problems
         assistant = ClaudeCode(configuration: store.settings.claude)
-        highlights = Highlights(promptBox: promptBox, store: store)
+        highlights = Highlights(promptBox: promptBox, store: store, problems: problems)
         promptBox.onSubmit = { [weak self] in self?.ask($0) }
         promptBox.onStop = { [weak self] in self?.stop() }
         promptBox.onEnd = { [weak self] in self?.end() }
@@ -49,11 +51,13 @@ final class Chat {
                 await refreshUsage()
                 guard !Task.isCancelled else { return }
                 promptBox.finishAnswer()
+                problems.clear(.claude)
             } catch {
                 await refreshUsage()
                 guard !Task.isCancelled else { return }
                 highlights.forgetSent()  // It may not have arrived, so allow it again.
-                print("Claude isn't working: \(error.localizedDescription)")
+                problems.report(
+                    "Claude isn't working: \(error.localizedDescription)", from: .claude)
                 promptBox.finishAnswer(note: store.settings.errorMessage)
             }
         }

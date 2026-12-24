@@ -27,6 +27,13 @@ public enum SelectionReader {
         if #available(macOS 27.3, *) { "System & App Protection Override" } else { "Accessibility" }
     }
 
+    /// Opens Privacy & Security in System Settings, on the right page where that's possible.
+    public static func openSettingsPage() {
+        var address = "x-apple.systempreferences:com.apple.preference.security"
+        if #unavailable(macOS 27.3) { address += "?Privacy_Accessibility" }
+        if let url = URL(string: address) { NSWorkspace.shared.open(url) }
+    }
+
     /// The name of the app that needs the permission: the one Gilbert was started from,
     /// such as Terminal, or Gilbert itself when opened on its own.
     public static let permissionHolder: String = {

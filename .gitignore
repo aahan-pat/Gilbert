@@ -1,5 +1,6 @@
 # Swift build output
 .build/
+build/
 DerivedData/
 
 # Editor and personal settings

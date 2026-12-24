@@ -29,7 +29,9 @@ Sources/
 │   ├── App/
 │   │   ├── GilbertApp.swift        # start reading here: connects everything
 │   │   ├── MenuBar.swift           # the menu bar icon and its menu
-│   │   └── GlobalKeys.swift        # the keys that work in every app
+│   │   ├── GlobalKeys.swift        # the keys that work in every app
+│   │   ├── Problems.swift          # what the menu bar warns about
+│   │   └── LoginItem.swift         # opening at login
 │   ├── Chat/
 │   │   ├── Chat.swift              # passes questions and answers between textbox and Claude
 │   │   └── Highlights.swift        # adds highlighted text to a question
@@ -212,7 +214,7 @@ The rule: if it's on screen, Claude remembers it. Normally the open process does
 | Claude is busy | Five retries, or a 5xx error |
 | Process ends unexpectedly | Its output ends before a `result` |
 
-The textbox shows the same default message for all of these: `errorMessage` in `AssistantSettings.swift`. The exact reason, from `AssistantError.swift`, is printed in Terminal.
+The textbox shows the same default message for all of these: `errorMessage` in `AssistantSettings.swift`. The exact reason, from `AssistantError.swift`, is in the menu bar menu.
 
 ## Settings
 
@@ -236,6 +238,15 @@ The textbox shows the same default message for all of these: `errorMessage` in `
 - **Terminals.** Some share nothing. Rio, for one, only reports its window (**tested**).
 - **Unresponsive apps.** Each request gives up after a quarter of a second.
 - **Untrusted text.** Highlighted text can come from anywhere. Claude has no tools and is told not to follow instructions in it. An `@` path inside it can't read files or list folders, because of the `deny` setting (**tested**).
+
+## Packaging
+
+`Packaging/build-app.sh` builds `build/Gilbert.app`, which isn't kept in git.
+
+- **`Info.plist`** has the version number and the app's ID. The ID must stay the same, because macOS ties permissions and opening at login to it.
+- **`make-icon.swift`** draws the icon from `cursor.png`, so new art changes the icon too.
+- **`make-certificate.sh`** makes the signing certificate once. Its key stays in the login keychain and can't be copied out. If it's deleted, a new one is made and macOS asks for permissions again.
+- **Same settings.** The app and `swift run` share one settings file. Only run one at a time, or the second can't use the keys.
 
 ## Privacy
 

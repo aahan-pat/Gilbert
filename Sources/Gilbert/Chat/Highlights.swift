@@ -8,38 +8,45 @@ import SettingsMenu
 final class Highlights {
     private let promptBox: PromptBox
     private let store: SettingsStore
+    private let problems: Problems
     /// Goes with the next question.
     private var next: Highlight?
     /// Already part of this conversation, so it isn't sent again while still highlighted.
     private var sent: Highlight?
     private var looking: Task<Void, Never>?
 
-    init(promptBox: PromptBox, store: SettingsStore) {
+    init(promptBox: PromptBox, store: SettingsStore, problems: Problems) {
         self.promptBox = promptBox
         self.store = store
+        self.problems = problems
         promptBox.onRemoveAttachment = { [weak self] in self?.next = nil }
     }
 
     /// Explains how to allow reading highlighted text, if that's still needed.
     func checkPermission() {
-        guard store.settings.usesHighlightedText, !SelectionReader.isAllowed else { return }
+        guard store.settings.usesHighlightedText, !SelectionReader.isAllowed else {
+            return problems.clear(.highlights)
+        }
         SelectionReader.askForPermission()
-        print(
-            "To use highlighted text, add \(SelectionReader.permissionHolder) to",
-            "System Settings > Privacy & Security > \(SelectionReader.settingsPage),",
-            "then restart Gilbert.")
+        problems.report(
+            "To use highlighted text, add \(SelectionReader.permissionHolder) to "
+                + "\(SelectionReader.settingsPage) in System Settings, then restart Gilbert.",
+            from: .highlights, fix: SelectionReader.openSettingsPage)
     }
 
     /// Notes what's highlighted, to go with the next question. Call this before the
     /// textbox takes the keyboard.
     func pickUp() {
         looking?.cancel()
+        if !store.settings.usesHighlightedText { problems.clear(.highlights) }
         guard store.settings.usesHighlightedText, !promptBox.isAnswering else { return }
         let app = NSWorkspace.shared.frontmostApplication
         let name = app?.localizedName ?? "this app"
         promptBox.notice = nil
         var found: String?
-        switch SelectionReader.read() {
+        let result = SelectionReader.read()
+        if result != .notAllowed { problems.clear(.highlights) }
+        switch result {
         case .text(let text):
             found = text
         case .nothing:

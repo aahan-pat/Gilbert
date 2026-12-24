@@ -4,8 +4,8 @@
 /// To change one here: edit it, save, then quit and run `swift run Gilbert` again.
 enum AssistantSettings {
 
-    /// Shown in the textbox whenever Claude isn't working. The exact reason is printed in
-    /// Terminal.
+    /// Shown in the textbox whenever Claude isn't working. The exact reason is in the
+    /// menu bar menu.
     static let errorMessage = "Claude isn't working right now. Try again later."
 
     /// "sonnet" is fast, "opus" is better at hard questions but uses more of your plan's

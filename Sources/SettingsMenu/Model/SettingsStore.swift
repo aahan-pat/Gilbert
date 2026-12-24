@@ -14,6 +14,15 @@ public final class SettingsStore: ObservableObject {
     /// Called after a change, with the settings from before it.
     public var onChange: ((Settings) -> Void)?
 
+    /// Called after saving, with the reason if it didn't work.
+    public var onSave: ((String?) -> Void)?
+
+    /// Whether Gilbert opens at login. macOS keeps this one, so it isn't in `settings`. Nil
+    /// when it can't be changed, which hides it from the menu.
+    @Published public var opensAtLogin: Bool?
+    /// Called when the user switches it. Set `opensAtLogin` to the outcome.
+    public var onOpensAtLogin: ((Bool) -> Void)?
+
     public let defaults: Settings
     private let file: URL
 
@@ -38,6 +47,9 @@ public final class SettingsStore: ObservableObject {
         settings = Self.load(file, over: defaults)
     }
 
+    /// Turns to the page with the keys.
+    public func showKeys() { page = .keys }
+
     func resetPage() { settings.reset(page, to: defaults) }
 
     // MARK: - Saving
@@ -55,8 +67,9 @@ public final class SettingsStore: ObservableObject {
             let data = try JSONSerialization.data(
                 withJSONObject: changed, options: [.prettyPrinted, .sortedKeys])
             try data.write(to: file, options: .atomic)
+            onSave?(nil)
         } catch {
-            print("Couldn't save the settings: \(error.localizedDescription)")
+            onSave?(error.localizedDescription)
         }
     }
 
