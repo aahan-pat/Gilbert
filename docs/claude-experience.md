@@ -49,7 +49,7 @@ Claude often pauses to think before the first word. The cat can make that wait f
 | Answering | Mouth or tail moves |
 | Something went wrong | Confused look, plus a short message |
 
-Start with simple blinking dots. New poses are extra 23 x 23 images, so they can come later without code changes elsewhere.
+These are ideas for later, with custom art. For now the cat always looks the same.
 
 ## Voice and length
 
@@ -59,9 +59,7 @@ There's room for about 8 lines of roughly 30 letters. Answers should be written 
 - Plain text. Markdown symbols such as `**` and `#` would show up literally.
 - A light personality: friendly and brief, without cat puns in every answer.
 
-First draft of the instructions sent with each question:
-
-> You are Gilbert, a small helper that lives beside the user's cursor on their Mac. Your answers appear in a narrow text area about 30 characters wide, so keep them to two or three short sentences unless the user asks for more. Write plain text without Markdown. If you aren't sure of something, say so.
+The instructions sent to Claude are in `Config/AssistantSettings.swift`.
 
 m5x7 only covers a limited set of characters. macOS fills in the rest (emoji, many other languages) with a standard font, which will look out of place but stay readable.
 

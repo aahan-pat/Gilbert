@@ -12,6 +12,7 @@ See also [the experience](claude-experience.md) and [how it works](claude-techni
 | What can it do? | Answer only: no files, commands or connected services |
 | Where does the answer go? | Below the question, in the same area |
 | Does it follow the cursor? | Yes, the whole time (**decided**) |
+| How much personality? | Light: warm, brief and a little dry, with only the odd cat remark |
 | Remember conversations? | Until the conversation is closed or Gilbert quits (**decided**) |
 
 Everything not marked decided is a suggestion that can still change.
@@ -28,10 +29,9 @@ Each step works on its own and can be tried before starting the next.
    *Done when* turning off Wi-Fi shows that message instead of silence.
 4. **Follow-ups (built).** Keep the conversation open, and start a new one when `/new` is typed.
    *Done when* "make that shorter" works.
-5. **Personality.** Tune the instructions and add cat poses.
+5. **Personality (instructions built).** Tune the instructions. Cat poses come later, with custom art.
 6. **More context.** Start with the clipboard, then selected text.
 
 ## Open questions
 
 - Is Gilbert mainly for quick questions, or should it eventually do things on your Mac?
-- How much personality should Gilbert have?
