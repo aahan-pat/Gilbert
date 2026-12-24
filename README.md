@@ -59,7 +59,9 @@ Then restart Gilbert.
 
 This permission is powerful: anything else you run from that app can also read and control the apps you allow. To do without it, turn off **Use highlighted text** in `/settings`.
 
-This feature is new and hasn't been tested across many apps. Some may not share their highlighted text.
+It works in Chrome and Notes. In VS Code, first set `editor.accessibilitySupport` to `on` in its settings. Some apps, including some terminals, don't share their highlighted text at all.
+
+**Not working?** Follow the steps in [Highlighted text isn't working](docs/highlighted-text.md).
 
 ## Settings
 

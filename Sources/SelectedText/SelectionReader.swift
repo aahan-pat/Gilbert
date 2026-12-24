@@ -11,6 +11,8 @@ public enum SelectionReader {
         case text(String)
         /// Nothing is highlighted, or the app doesn't share it.
         case nothing
+        /// The app is only now starting to share its text. Try `read(from:)` again shortly.
+        case notReady
         /// The user hasn't allowed reading from this app.
         case notAllowed
     }
@@ -61,20 +63,36 @@ public enum SelectionReader {
         else { return .nothing }
         // Don't let an app that has stopped responding hold up Gilbert.
         AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0.25)
-        return read(from: app.processIdentifier)
+        return readWaiting(from: app.processIdentifier)
     }
 
-    static func read(from process: pid_t) -> Result {
+    /// Gives an app that isn't ready a moment, too short to notice. VS Code stops sharing
+    /// once the textbox has the keyboard, so trying again later isn't enough for it.
+    static func readWaiting(from process: pid_t) -> Result {
+        let end = Date.now + 0.2
+        var result = read(from: process)
+        while result == .notReady, .now < end {
+            usleep(20_000)
+            result = read(from: process)
+        }
+        return result
+    }
+
+    /// The highlighted text in a certain app, even if it's no longer the one in use.
+    public static func read(from process: pid_t) -> Result {
         let app = AXUIElementCreateApplication(process)
-        // Apps built with Electron, such as VS Code, share nothing until asked. It takes
-        // them a moment, so the first try in each app may find nothing. Others ignore this.
+        // Chrome, and apps built on it such as VS Code, share nothing until something asks
+        // what kind of element the app is. Electron apps also have a switch for it. Either
+        // takes them a moment. Other apps ignore this.
         AXUIElementSetAttributeValue(app, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+        _ = value(kAXRoleAttribute, of: app)
 
         var focused: CFTypeRef?
         let status = AXUIElementCopyAttributeValue(
             app, kAXFocusedUIElementAttribute as CFString, &focused)
         // With permission for only some apps, the others answer this way.
         guard status != .apiDisabled else { return .notAllowed }
+        guard status != .noValue else { return .notReady }
         guard let focused, CFGetTypeID(focused) == AXUIElementGetTypeID() else {
             return .nothing
         }

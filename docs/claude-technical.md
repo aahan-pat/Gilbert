@@ -221,7 +221,10 @@ The textbox shows the same default message for all of these: `errorMessage` in `
 `SelectionReader` asks the app in use for its highlighted text through macOS's Accessibility features, just before the textbox takes the keyboard. `Highlight` trims it, cuts it to `highlightLimit` and labels it for Claude.
 
 - **Permission.** On macOS 27.3 and later: System Settings > Privacy & Security > System & App Protection Override, where **Choose Apps** limits it to the apps you pick. Before that: Accessibility. With `swift run`, the permission belongs to the app Gilbert was started from, such as Terminal, and covers everything run there. Gilbert names that app in the textbox when the permission is missing. A packaged app would have its own.
-- **App differences.** Ordinary text fields share their highlighted text directly (**tested**). Web pages use a separate method, and Electron apps such as VS Code have to be asked to turn sharing on, so the first try may find nothing (both **untested**).
+- **App differences.** Ordinary text fields share their highlighted text directly (**tested**). Web pages use a separate method.
+- **Chrome and apps built on it.** They share nothing until something asks for the app's role, and then need a moment (about 40 ms in a small test). Gilbert asks, waits up to 0.2 seconds, and then keeps trying for 2 seconds with the textbox open (**tested** with a newly started Chrome).
+- **VS Code.** Its editor hides its text unless `editor.accessibilitySupport` is `on` (**tested**).
+- **Terminals.** Some share nothing. Rio, for one, only reports its window (**tested**).
 - **Unresponsive apps.** Each request gives up after a quarter of a second.
 - **Untrusted text.** Highlighted text can come from anywhere. Claude has no tools and is told not to follow instructions in it. An `@` path inside it can't read files or list folders, because of the `deny` setting (**tested**).
 

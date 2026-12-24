@@ -27,6 +27,7 @@ final class DemoApp: NSObject, NSApplicationDelegate {
     private var showsUsageDetails = false
     /// Goes with the next question.
     private var highlight: Highlight?
+    private var lookingForHighlight: Task<Void, Never>?
     /// Already part of this conversation, so it isn't sent again while still highlighted.
     private var sentHighlight: Highlight?
     /// Stopping, resetting and preparing happen in order, before the next question is sent.
@@ -264,29 +265,55 @@ final class DemoApp: NSObject, NSApplicationDelegate {
     /// Notes what's highlighted, to go with the next question. Call this before the
     /// textbox takes the keyboard.
     private func pickUpHighlight() {
+        lookingForHighlight?.cancel()
         guard settings.usesHighlightedText, !promptBox.isAnswering else { return }
-        let app = NSWorkspace.shared.frontmostApplication?.localizedName ?? "this app"
+        let app = NSWorkspace.shared.frontmostApplication
+        let name = app?.localizedName ?? "this app"
         promptBox.notice = nil
-        var found: Highlight?
+        var found: String?
         switch SelectionReader.read() {
         case .text(let text):
-            found = Highlight(text, limit: settings.highlightLimit)
+            found = text
         case .nothing:
-            print("No highlighted text found in \(app).")
+            print("No highlighted text found in \(name).")
+        case .notReady:
+            if let app { keepLookingForHighlight(in: app.processIdentifier, name: name) }
         case .notAllowed:
             promptBox.notice =
-                "Can't see highlighted text in \(app). Allow it for "
+                "Can't see highlighted text in \(name). Allow it for "
                 + "\(SelectionReader.permissionHolder) in \(SelectionReader.settingsPage)."
         }
-        if let found, found != sentHighlight {
-            highlight = found
-        } else if !promptBox.hasConversation {
-            highlight = nil
-        }
+        if !attach(found), !promptBox.hasConversation { highlight = nil }
         promptBox.attachment = highlight?.summary
     }
 
+    /// Returns false if there's nothing new to attach.
+    private func attach(_ text: String?) -> Bool {
+        guard let text, let found = Highlight(text, limit: settings.highlightLimit),
+            found != sentHighlight
+        else { return false }
+        highlight = found
+        promptBox.attachment = found.summary
+        return true
+    }
+
+    /// Chrome and similar apps need a moment the first time. The textbox is open meanwhile.
+    private func keepLookingForHighlight(in process: pid_t, name: String) {
+        lookingForHighlight = Task { [weak self] in
+            for _ in 0..<20 {
+                try? await Task.sleep(for: .milliseconds(100))
+                guard !Task.isCancelled else { return }
+                if case .text(let text) = SelectionReader.read(from: process) {
+                    _ = self?.attach(text)
+                    return
+                }
+            }
+            print("No highlighted text found in \(name).")
+        }
+    }
+
     private func ask(_ question: String) {
+        lookingForHighlight?.cancel()
         let message = highlight?.message(with: question) ?? question
         sentHighlight = highlight ?? sentHighlight
         highlight = nil
