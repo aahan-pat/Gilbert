@@ -12,10 +12,11 @@ let resources = (Bundle.module.resourceURL ?? Bundle.module.bundleURL)
 final class DemoApp: NSObject, NSApplicationDelegate {
     private let overlay = CursorOverlay()
     private let promptBox = DemoApp.makePromptBox()
-    private let assistant: any Assistant = FakeAssistant()
+    private let assistant: any Assistant = DemoApp.makeAssistant()
     private var answering: Task<Void, Never>?
-    /// Finishes before the next question is sent, so a late stop can't end the wrong answer.
-    private var stopping: Task<Void, Never>?
+    /// Stopping, resetting and preparing happen in order, before the next question is sent.
+    private var upkeep: Task<Void, Never>?
+    private var quitSignals: [any DispatchSourceSignal] = []
     private var hotKey: HotKey?
     private var statusItem: NSStatusItem?
     private let toggleItem = NSMenuItem(
@@ -44,7 +45,39 @@ final class DemoApp: NSObject, NSApplicationDelegate {
 
         setUpOverlay()
         setUpPromptBox()
+        quitCleanlyOnSignals()
         print("Cursor overlay is running. Press Control-C here to quit.")
+    }
+
+    /// Closes Claude Code and deletes the saved conversation before quitting.
+    func applicationWillTerminate(_ notification: Notification) {
+        let done = DispatchSemaphore(value: 0)
+        Task.detached { [assistant] in
+            await assistant.reset()
+            done.signal()
+        }
+        _ = done.wait(timeout: .now() + 3)
+    }
+
+    /// Makes Control-C in Terminal quit the same way as the menu does.
+    private func quitCleanlyOnSignals() {
+        for name in [SIGINT, SIGTERM, SIGHUP] {
+            signal(name, SIG_IGN)
+            let source = DispatchSource.makeSignalSource(signal: name, queue: .main)
+            source.setEventHandler { MainActor.assumeIsolated { NSApp.terminate(nil) } }
+            source.resume()
+            quitSignals.append(source)
+        }
+    }
+
+    private static func makeAssistant() -> any Assistant {
+        var configuration = ClaudeCode.Configuration()
+        configuration.locations = AssistantSettings.claudeLocations
+        configuration.model = AssistantSettings.model
+        configuration.effort = AssistantSettings.effort
+        configuration.instructions = AssistantSettings.instructions
+        configuration.idleTime = .seconds(AssistantSettings.quietMinutes * 60)
+        return ClaudeCode(configuration: configuration)
     }
 
     private func setUpOverlay() {
@@ -96,11 +129,9 @@ final class DemoApp: NSObject, NSApplicationDelegate {
         promptBox.onStop = { [weak self] in self?.stopAnswering() }
         promptBox.onEnd = { [weak self] in
             guard let self else { return }
-            stopAnswering()
-            stopping = Task { [assistant, stopping] in
-                await stopping?.value
-                await assistant.reset()
-            }
+            answering?.cancel()
+            answering = nil
+            afterUpkeep { await $0.reset() }
         }
 
         if TextSettings.followsCursor {
@@ -124,8 +155,9 @@ final class DemoApp: NSObject, NSApplicationDelegate {
     }
 
     private func ask(_ question: String) {
-        answering = Task { [assistant, promptBox, stopping] in
-            await stopping?.value
+        answering = Task { [assistant, promptBox, upkeep] in
+            await upkeep?.value
+            guard !Task.isCancelled else { return }
             do {
                 for try await piece in await assistant.ask(question) {
                     guard !Task.isCancelled else { return }
@@ -135,7 +167,8 @@ final class DemoApp: NSObject, NSApplicationDelegate {
                 promptBox.finishAnswer()
             } catch {
                 guard !Task.isCancelled else { return }
-                promptBox.finishAnswer(note: error.localizedDescription)
+                print("Claude isn't working: \(error.localizedDescription)")
+                promptBox.finishAnswer(note: AssistantSettings.errorMessage)
             }
         }
     }
@@ -143,9 +176,13 @@ final class DemoApp: NSObject, NSApplicationDelegate {
     private func stopAnswering() {
         answering?.cancel()
         answering = nil
-        stopping = Task { [assistant, stopping] in
-            await stopping?.value
-            await assistant.stop()
+        afterUpkeep { await $0.stop() }
+    }
+
+    private func afterUpkeep(_ work: @escaping @Sendable (any Assistant) async -> Void) {
+        upkeep = Task { [assistant, upkeep] in
+            await upkeep?.value
+            await work(assistant)
         }
     }
 
@@ -169,6 +206,7 @@ final class DemoApp: NSObject, NSApplicationDelegate {
                     forCursor: follow ? overlay.trailingPoint : NSEvent.mouseLocation),
                 following: follow)
             overlay.staysAwake = follow
+            afterUpkeep { await $0.prepare() }
         }
     }
 

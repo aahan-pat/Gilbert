@@ -24,21 +24,24 @@ No third-party packages are needed. Anthropic's Agent SDK offers a similar conne
 Sources/
 ├── Assistant/
 │   ├── Assistant.swift         # what any answer source must do
-│   ├── FakeAssistant.swift     # types out a canned answer
 │   ├── ClaudeCode.swift        # starts, talks to and stops Claude Code
 │   ├── ClaudeCodeEvent.swift   # reads each line of its output
-│   └── AssistantError.swift    # errors with readable messages
+│   ├── ChildProcess.swift      # runs a program and passes lines to and from it
+│   ├── SavedConversations.swift # deletes saved conversations when they're closed
+│   └── AssistantError.swift    # the reasons Claude might not be working
 ├── PromptBox/                  # gains an answer area
 ├── CursorOverlay/              # unchanged
 └── CursorOverlayDemo/
     └── Config/
-        └── AssistantSettings.swift   # model, effort, instructions
+        └── AssistantSettings.swift   # model, effort, instructions, error message
 ```
 
 Everything goes through one small interface:
 
 ```swift
 public protocol Assistant: Sendable {
+    /// Gets ready to answer, so the first question doesn't have to wait.
+    func prepare() async
     /// Sends a question and returns the answer piece by piece.
     func ask(_ question: String) async -> AsyncThrowingStream<String, Error>
     /// Stops the current answer. The conversation continues.
@@ -65,8 +68,9 @@ claude -p
   --verbose  --include-partial-messages
   --model sonnet  --effort low
   --system-prompt "You are Gilbert, ..."
-  --tools ""  --strict-mcp-config  --safe-mode
-  --no-session-persistence
+  --tools ""  --strict-mcp-config  --safe-mode  --disable-slash-commands
+  --settings '{"permissions":{"deny":["Read"]}}'
+  --session-id <id>    (or --resume <id> to carry on)
 ```
 
 | Option | Why |
@@ -74,7 +78,9 @@ claude -p
 | `stream-json` in and out, `--include-partial-messages` | Send questions and receive text while it's being written |
 | `--tools ""`, `--strict-mcp-config` | Gilbert can only answer. It can't read files, run commands or use connected services |
 | `--safe-mode` | Skips personal Claude Code customizations, so coding setup doesn't affect Gilbert |
-| `--no-session-persistence` | Doesn't save Gilbert's conversations as Claude Code sessions |
+| `--settings` with `Read` denied | Without it, `@` and a file name in a question still reads that file, even with tools off (**tested**) |
+| `--disable-slash-commands` | Questions starting with `/` aren't commands. Gilbert also adds a space in front of them |
+| `--session-id`, `--resume` | Lets a new process carry on the same conversation |
 
 Don't use `--bare`. It starts with less, but requires an API key.
 
@@ -125,9 +131,9 @@ The answer stops and the conversation keeps working (**tested**). I didn't find 
 These come from a handful of short questions, so treat them as a rough guide.
 
 - Start the process when the textbox opens, so it's ready by the time the question is typed.
-- Close it after about 10 minutes of quiet to free the memory. This also ends the conversation.
+- Close it after 10 minutes of quiet to free the memory. The next question resumes the conversation.
 - Text can arrive faster than it's worth redrawing. Collect it and update once per frame.
-- Read the error output as well as the normal output, or a full buffer can freeze the process.
+- The error output is discarded. If nobody read it, a full buffer could freeze the process.
 
 ## Which model?
 
@@ -146,23 +152,28 @@ These names always mean the latest version, so there's nothing to update when ne
 - **This could change.** Anthropic reportedly planned a separate allowance for this kind of use in June 2026, then paused it. We only found this in third-party reports.
 - **Personal use.** Anthropic doesn't allow developers to offer claude.ai login in their own apps. If Gilbert is shared with others, plan on API keys and check [the current terms](https://code.claude.com/docs/en/legal-and-compliance) first.
 
+## Remembering the conversation
+
+The rule: if it's on screen, Claude remembers it. Normally the open process does this. If it has closed, crashed or been force-stopped, the next question starts a new one with `--resume` and the same ID (**tested**). Closing the conversation or quitting Gilbert forgets it.
+
 ## When something goes wrong
 
-| Problem | What Gilbert says |
+| Problem | How it's noticed |
 |---|---|
-| Claude Code not found | "I can't find Claude Code on this Mac." |
-| Signed out | "Open Terminal, run claude, then type /login." |
-| Plan limit reached | "We've hit the plan limit. Back at 3:30." using the reset time from the event |
-| No internet | "I can't reach the internet." |
-| Process ends unexpectedly | "Something went wrong. Try again." and start a new process |
-| Nothing for 30 seconds | "This is taking a while." Escape still stops it |
+| Claude Code not found | None of the places in `claudeLocations` has it |
+| Signed out | The result is an error that mentions `/login` |
+| Using an API key instead of the plan | `apiKeySource` in the first message isn't `none`. Gilbert stops it |
+| Plan limit reached | A `rate_limit_event` with status `rejected`, then an error |
+| No internet | Three retries with no reply, about 2 seconds |
+| Claude is busy | Five retries, or a 5xx error |
+| Process ends unexpectedly | Its output ends before a `result` |
 
-The signed-in session on this Mac needs renewing from time to time, so the signed-out message will be seen eventually.
+The textbox shows the same default message for all of these: `errorMessage` in `AssistantSettings.swift`. The exact reason, from `AssistantError.swift`, is printed in Terminal.
 
 ## Privacy
 
 - Submitted questions are sent to Anthropic, just as in Claude Code. Nothing is sent before you press Return.
-- Conversations stay in memory and disappear when the process closes.
+- Claude Code saves each open conversation in `~/.claude/projects`. Gilbert deletes it when the conversation is closed or Gilbert quits. If Gilbert crashes, it's deleted the next time Gilbert starts.
 - Gilbert doesn't write questions or answers to a log.
 - There are no secrets to store, so none can end up in the public repo.
 

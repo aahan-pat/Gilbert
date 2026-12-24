@@ -12,7 +12,7 @@ See also [the experience](claude-experience.md) and [how it works](claude-techni
 | What can it do? | Answer only: no files, commands or connected services |
 | Where does the answer go? | Below the question, in the same area |
 | Does it follow the cursor? | Yes, the whole time (**decided**) |
-| Remember conversations? | In memory only, until about 10 minutes of quiet |
+| Remember conversations? | Until the conversation is closed or Gilbert quits (**decided**) |
 
 Everything not marked decided is a suggestion that can still change.
 
@@ -20,18 +20,16 @@ Everything not marked decided is a suggestion that can still change.
 
 Each step works on its own and can be tried before starting the next.
 
-1. **Answers on screen, no Claude yet (built).** Add the `Assistant` interface and `FakeAssistant`. Keep the textbox open after Return, and show a canned answer appearing word by word. Escape stops, then closes.
-   *Done when* a long fake answer can be read, scrolled, copied and stopped.
-2. **Talk to Claude Code.** Add `ClaudeCode`, tested against saved output. Print to Terminal first.
+1. **Answers on screen (built).** Add the `Assistant` interface. Keep the textbox open after Return, and show the answer appearing word by word. Escape stops, then closes.
+   *Done when* a long answer can be read, scrolled, copied and stopped.
+2. **Talk to Claude Code (built).** Add `ClaudeCode`, tested against saved output. Print to Terminal first.
    *Done when* a real question gets a real answer in Terminal, and quitting Gilbert leaves no process behind.
-3. **Connect them.** Replace the canned answer, add the thinking state and readable error messages.
-   *Done when* turning off Wi-Fi gives a clear message instead of silence.
-4. **Follow-ups.** Keep the conversation open, and add "New conversation" to the menu.
+3. **Connect them (built).** Show Claude's answers in the textbox, with a thinking state and one default message when Claude isn't working.
+   *Done when* turning off Wi-Fi shows that message instead of silence.
+4. **Follow-ups (built, except the menu item).** Keep the conversation open, and add "New conversation" to the menu.
    *Done when* "make that shorter" works.
 5. **Personality.** Tune the instructions and add cat poses.
 6. **More context.** Start with the clipboard, then selected text.
-
-Step 1 comes first because the feel of reading an answer is the biggest unknown, and it uses none of the plan's allowance.
 
 ## Open questions
 

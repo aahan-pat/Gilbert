@@ -1,0 +1,35 @@
+/// Settings for how Gilbert answers questions.
+///
+/// To change something: edit a value, save, then quit and run
+/// `swift run CursorOverlayDemo` again.
+enum AssistantSettings {
+
+    /// Shown in the textbox whenever Claude isn't working. The exact reason is printed in
+    /// Terminal.
+    static let errorMessage = "Claude isn't working right now. Try again later."
+
+    /// "sonnet" is fast, "opus" is better at hard questions but uses more of your plan's
+    /// allowance, and "haiku" is the quickest and simplest.
+    static let model = "sonnet"
+    /// How much Claude thinks first: "low", "medium", "high", "xhigh" or "max".
+    static let effort = "low"
+
+    /// Tells Claude who it is and how to answer.
+    static let instructions = """
+        You are Gilbert, a small helper that lives beside the user's cursor on their Mac. \
+        Your answers appear in a narrow text area about 30 characters wide, so keep them to \
+        two or three short sentences unless the user asks for more. Write plain text without \
+        Markdown. You can't open files, run commands or search the web. If you aren't sure \
+        of something, say so.
+        """
+
+    /// Claude Code closes after this many quiet minutes to free memory. The conversation
+    /// carries on when you ask something else.
+    static let quietMinutes = 10
+
+    /// Where to look for Claude Code. If it isn't found, run `which claude` in Terminal
+    /// and add the result.
+    static let claudeLocations = [
+        "~/.local/bin/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude",
+    ]
+}
