@@ -13,7 +13,7 @@ struct TextPage: View {
             PixelPicker(
                 choices: store.fonts.map { ($0, $0.replacing("-Regular", with: "")) }
                     + [("", "Standard")],
-                value: Binding(get: { store.settings.font }, set: choose))
+                value: Binding(get: { store.settings.font }, set: { choose($0) }))
         }
         Row(label: "Size") {
             PixelStepper(value: $store.settings.fontSize, range: 8...72, step: 1)
