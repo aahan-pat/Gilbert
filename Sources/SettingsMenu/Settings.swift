@@ -26,6 +26,7 @@ public struct Settings: Codable, Equatable, Sendable {
     public var glowStrength = 0.6
 
     // Chat
+    public var showsUsage = true
     public var usesHighlightedText = true
     public var highlightLimit = 8000
     public var questionMarker = ">"
@@ -84,7 +85,7 @@ public struct Settings: Codable, Equatable, Sendable {
         case .chat:
             copy(\.questionMarker, \.answerMarker, \.highlightMarker)
             copy(\.waitingWords, \.errorMessage)
-            copy(\.usesHighlightedText)
+            copy(\.showsUsage, \.usesHighlightedText)
             copy(\.highlightLimit)
         case .keys:
             copy(\.shortcut, \.catKey, \.sendKey, \.closeKey, \.newKey, \.settingsKey)

@@ -21,6 +21,10 @@ final class DemoApp: NSObject, NSApplicationDelegate {
     private let settingsMenu: SettingsMenu
     private var settings: Settings { store.settings }
     private var answering: Task<Void, Never>?
+    /// As of the latest answer.
+    private var usage = Usage()
+    /// Whether /usage was typed, which shows more until the next question.
+    private var showsUsageDetails = false
     /// Goes with the next question.
     private var highlight: Highlight?
     /// Already part of this conversation, so it isn't sent again while still highlighted.
@@ -104,6 +108,10 @@ final class DemoApp: NSObject, NSApplicationDelegate {
 
     private func setUpPromptBox() {
         promptBox.onSubmit = { [weak self] question in self?.ask(question) }
+        promptBox.onShowUsage = { [weak self] in
+            self?.showsUsageDetails.toggle()
+            self?.showUsage()
+        }
         promptBox.onStop = { [weak self] in self?.stopAnswering() }
         promptBox.onRemoveAttachment = { [weak self] in self?.highlight = nil }
         promptBox.onEnd = { [weak self] in
@@ -111,7 +119,11 @@ final class DemoApp: NSObject, NSApplicationDelegate {
             sentHighlight = nil
             answering?.cancel()
             answering = nil
-            afterUpkeep { await $0.reset() }
+            showsUsageDetails = false
+            afterUpkeep { [weak self] in
+                await $0.reset()
+                await self?.refreshUsage()
+            }
             // After /new the textbox is still open, so get the next conversation ready.
             if promptBox.isVisible { afterUpkeep { await $0.prepare() } }
         }
@@ -123,6 +135,7 @@ final class DemoApp: NSObject, NSApplicationDelegate {
         promptBox.onHide = { [weak self] in
             guard let self else { return }
             overlay.staysAwake = false
+            showsUsageDetails = false
             if !settingsMenu.isFocused { settingsMenu.close(.left) }
         }
     }
@@ -178,6 +191,7 @@ final class DemoApp: NSObject, NSApplicationDelegate {
     private func applyLook() {
         overlay.configuration = settings.overlay(image: image)
         promptBox.configuration = settings.promptBox
+        showUsage()
         toggleItem.title = settings.showsImage ? "Hide Cat" : "Show Cat"
         if settingsMenu.isOpen { promptBox.moveAside(from: settingsMenu.frame) }
     }
@@ -276,6 +290,8 @@ final class DemoApp: NSObject, NSApplicationDelegate {
         let message = highlight?.message(with: question) ?? question
         sentHighlight = highlight ?? sentHighlight
         highlight = nil
+        showsUsageDetails = false
+        showUsage()
         answering = Task { [assistant, promptBox, upkeep] in
             await upkeep?.value
             guard !Task.isCancelled else { return }
@@ -284,9 +300,11 @@ final class DemoApp: NSObject, NSApplicationDelegate {
                     guard !Task.isCancelled else { return }
                     promptBox.appendAnswer(piece)
                 }
+                await refreshUsage()
                 guard !Task.isCancelled else { return }
                 promptBox.finishAnswer()
             } catch {
+                await refreshUsage()
                 guard !Task.isCancelled else { return }
                 sentHighlight = nil  // It may not have arrived, so allow it again.
                 print("Claude isn't working: \(error.localizedDescription)")
@@ -298,7 +316,25 @@ final class DemoApp: NSObject, NSApplicationDelegate {
     private func stopAnswering() {
         answering?.cancel()
         answering = nil
-        afterUpkeep { await $0.stop() }
+        afterUpkeep { [weak self] in
+            await $0.stop()
+            await self?.refreshUsage()
+        }
+    }
+
+    private func refreshUsage() async {
+        usage = await assistant.usage
+        showUsage()
+    }
+
+    private func showUsage() {
+        if showsUsageDetails {
+            promptBox.usage = .init(usage.details(), tone: .normal)
+        } else if settings.showsUsage, let summary = usage.summary() {
+            promptBox.usage = .init(summary, tone: usage.isNearLimit() ? .warning : .faded)
+        } else {
+            promptBox.usage = nil
+        }
     }
 
     private func afterUpkeep(_ work: @escaping @Sendable (ClaudeCode) async -> Void) {
@@ -316,6 +352,7 @@ final class DemoApp: NSObject, NSApplicationDelegate {
             promptBox.focus()
         } else {
             pickUpHighlight()
+            showUsage()  // A limit may have started over since it was last open.
             promptBox.show(
                 textStart: textStart(forCursor: overlay.trailingPoint),
                 following: settings.followsCursor)

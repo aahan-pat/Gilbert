@@ -5,6 +5,7 @@ enum Command: String {
     case new = "/new"
     case exit = "/exit"
     case settings = "/settings"
+    case usage = "/usage"
 
     /// Nil unless the text is a command and nothing else.
     init?(_ text: String) {

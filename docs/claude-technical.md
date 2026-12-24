@@ -27,6 +27,7 @@ Sources/
 ├── Assistant/                      # gets answers
 │   ├── Assistant.swift             # what any answer source must do
 │   ├── AssistantError.swift        # the reasons Claude might not be working
+│   ├── Usage.swift                 # how much of the plan has been used, in words
 │   └── ClaudeCode/
 │       ├── ClaudeCode.swift        # starts, talks to and stops Claude Code
 │       ├── ClaudeCodeEvent.swift   # reads each line of its output
@@ -104,7 +105,7 @@ claude -p
 | `--tools ""`, `--strict-mcp-config` | Gilbert can only answer. It can't read files, run commands or use connected services |
 | `--safe-mode` | Skips personal Claude Code customizations, so coding setup doesn't affect Gilbert |
 | `--settings` with `Read` denied | Without it, `@` and a file name in a question still reads that file, even with tools off (**tested**) |
-| `--disable-slash-commands` | Questions starting with `/` aren't commands. Gilbert also adds a space in front of them. `/new` and `/exit` are Gilbert's own commands and never reach Claude |
+| `--disable-slash-commands` | Questions starting with `/` aren't commands. Gilbert also adds a space in front of them. `/new`, `/exit`, `/settings` and `/usage` are Gilbert's own commands and never reach Claude |
 | `--session-id`, `--resume` | Lets a new process carry on the same conversation |
 
 Don't use `--bare`. It starts with less, but requires an API key.
@@ -176,6 +177,15 @@ These names always mean the latest version, so there's nothing to update when ne
 - **No extra charges at present.** Paid usage beyond the plan was off for this account when tested.
 - **This could change.** Anthropic reportedly planned a separate allowance for this kind of use in June 2026, then paused it. We only found this in third-party reports.
 - **Personal use.** Anthropic doesn't allow developers to offer claude.ai login in their own apps. If Gilbert is shared with others, plan on API keys and check [the current terms](https://code.claude.com/docs/en/legal-and-compliance) first.
+
+## Showing usage
+
+Claude Code reports usage along with an answer (**tested**), so showing it costs nothing extra:
+
+- **Plan limits:** `rate_limit_info.unifiedWindows` in a `rate_limit_event` has the share used and the reset time of the 5-hour and weekly limits. The plan gives no number of tokens.
+- **Conversation size:** `usage` in the `result` adds up to the conversation's length, and `modelUsage` has the model's limit.
+
+It's only as recent as the last answer, so use elsewhere shows up after the next question. A limit whose reset time has passed is hidden. I didn't check whether these fields are documented. If their format changes, Gilbert leaves out the usage and still shows the answer.
 
 ## Remembering the conversation
 

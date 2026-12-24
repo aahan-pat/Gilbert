@@ -27,6 +27,8 @@ public actor ClaudeCode: Assistant {
     private var configuration: Configuration
     /// True if the open process was started with an older configuration.
     private var isOutdated = false
+    /// As of the latest answer.
+    public private(set) var usage = Usage()
     private let folder: URL
     private let environment: [String: String]
     private let saved: SavedConversations
@@ -121,6 +123,7 @@ public actor ClaudeCode: Assistant {
         if isBusy { await killProcess() } else { await endProcess() }
         saved.delete(conversation)
         conversation = UUID()
+        usage.conversation = nil
     }
 
     // MARK: - Process
@@ -200,11 +203,17 @@ public actor ClaudeCode: Assistant {
             guard attempt >= (status == nil ? 3 : 5) else { return }
             finish(throwing: status == nil ? .offline : .busy)
             await killProcess()
-        case .limit(let isReached, let resetsAt):
+        case .limit(let isReached, let resetsAt, let fiveHours, let week):
             limitIsReached = isReached
             limitResetsAt = resetsAt
-        case .finished(let text, let isError, let status):
+            usage.fiveHours = fiveHours
+            usage.week = week
+        case .finished(let text, let isError, let status, let size, let sizeLimit):
             isBusy = false
+            if let size {
+                usage.conversation = size
+                usage.conversationLimit = sizeLimit
+            }
             restartIdleTimer()
             if isError {
                 finish(throwing: problem(text: text ?? "", status: status))

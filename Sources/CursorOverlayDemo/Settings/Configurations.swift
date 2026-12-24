@@ -37,6 +37,7 @@ extension Settings {
         settings.answerMarker = TextSettings.answerMarker
         settings.highlightMarker = TextSettings.highlightMarker
         settings.waitingWords = TextSettings.waitingWords.joined(separator: ", ")
+        settings.showsUsage = AssistantSettings.showsUsage
         settings.usesHighlightedText = AssistantSettings.usesHighlightedText
         settings.highlightLimit = AssistantSettings.highlightLimit
         settings.errorMessage = AssistantSettings.errorMessage
@@ -73,6 +74,7 @@ extension Settings {
         configuration.textColor = NSColor(hex: textColor) ?? .white
         configuration.accentColor = NSColor(hex: accentColor) ?? .systemPink
         configuration.commandColor = NSColor(hex: commandColor) ?? .systemBlue
+        configuration.warningColor = TextSettings.warningColor
         // A key that can't be read keeps its usual one, so nothing stops working.
         configuration.keys.send = Shortcut(sendKey) ?? configuration.keys.send
         configuration.keys.close = Shortcut(closeKey) ?? configuration.keys.close

@@ -41,6 +41,8 @@ enum TextSettings {
     static let accentColor = NSColor(red: 1, green: 0.71, blue: 0.75, alpha: 1)
     /// Used for commands such as /new and /settings while you type them.
     static let commandColor = NSColor(red: 0.36, green: 0.7, blue: 1, alpha: 1)
+    /// Used when you've almost reached one of your plan's limits.
+    static let warningColor = NSColor(red: 1, green: 0.6, blue: 0.3, alpha: 1)
     /// How visible sent questions and hints are, from 0 (hidden) to 1 (like answers).
     static let dimmedOpacity = 0.55
     /// Strength of the soft glow that keeps text readable, from 0 (off) to 1.

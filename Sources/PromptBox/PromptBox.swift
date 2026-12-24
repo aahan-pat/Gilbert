@@ -18,6 +18,8 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
     public var onRemoveAttachment: (() -> Void)?
     /// Called when /settings is typed.
     public var onOpenSettings: (() -> Void)?
+    /// Called when /usage is typed.
+    public var onShowUsage: (() -> Void)?
     /// Called whenever the line being typed changes because of the user.
     public var onType: (() -> Void)?
     /// Called when Escape stops an answer.
@@ -49,6 +51,27 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
         }
     }
 
+    /// A remark above the typing line that isn't part of the conversation. Hidden while an
+    /// answer arrives.
+    public struct Remark: Equatable {
+        public enum Tone { case normal, faded, warning }
+        public var text: String
+        public var tone: Tone
+
+        public init(_ text: String, tone: Tone = .faded) {
+            self.text = text
+            self.tone = tone
+        }
+    }
+
+    /// How much has been used.
+    public var usage: Remark? {
+        didSet {
+            guard usage != oldValue else { return }
+            keepingPlace { drawUsage() }
+        }
+    }
+
     private var attachmentText: String? { attachment ?? notice }
 
     /// Can be changed at any time. What's already on screen is redrawn to match.
@@ -70,6 +93,7 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
     let caret: CaretView
     private let marker: PixelTextView
     let attachmentView: PixelTextView
+    let usageView: PixelTextView
     private let status: StatusLine
     private let document = FlippedView()
     private let scrollView = NSScrollView()
@@ -91,6 +115,7 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
             wrapWidth: width - style.indent, inset: Self.inset, editable: true)
         marker = PixelTextView(wrapWidth: style.indent, inset: Self.inset, editable: false)
         attachmentView = PixelTextView(wrapWidth: width, inset: Self.inset, editable: false)
+        usageView = PixelTextView(wrapWidth: width, inset: Self.inset, editable: false)
         status = StatusLine(
             style: style, words: configuration.waitingWords, wrapWidth: width, inset: Self.inset)
         caret = CaretView(height: style.caretHeight)
@@ -98,6 +123,7 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
 
         marker.isSelectable = false
         attachmentView.isSelectable = false
+        usageView.isSelectable = false
         textView.defaultParagraphStyle = style.paragraph
         textView.delegate = self
         textView.addSubview(caret)
@@ -108,7 +134,9 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
             panel.makeFirstResponder(textView)
             textView.keyDown(with: event)
         }
-        for view in [transcript.view, attachmentView, marker, textView, status.view] {
+        for view in [
+            transcript.view, usageView, attachmentView, marker, textView, status.view,
+        ] {
             document.addSubview(view)
         }
 
@@ -234,6 +262,7 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
         let width = configuration.textWidth
         transcript.view.wrapWidth = width
         attachmentView.wrapWidth = width
+        usageView.wrapWidth = width
         status.view.wrapWidth = width
         marker.wrapWidth = style.indent
         textView.wrapWidth = width - style.indent
@@ -266,6 +295,7 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
         dimmed[.foregroundColor] = style.dimmed
         marker.show(NSAttributedString(string: configuration.questionMarker, attributes: dimmed))
         drawAttachment()
+        drawUsage()
         caret.color = style.color
         scrollView.scrollerKnobStyle = style.color.isBright ? .light : .dark
     }
@@ -293,6 +323,19 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
         attachmentView.show(NSAttributedString(string: line ?? "", attributes: attributes))
     }
 
+    private func drawUsage() {
+        var attributes = style.attributes
+        attributes[.paragraphStyle] = style.indentedParagraph
+        attributes[.foregroundColor] =
+            switch usage?.tone {
+            case .warning: configuration.warningColor
+            case .faded: style.dimmed
+            case .normal, nil: style.color
+            }
+        usageView.show(
+            NSAttributedString(string: style.drawable(usage?.text ?? ""), attributes: attributes))
+    }
+
     // MARK: - Conversation
 
     private func submit() {
@@ -309,6 +352,11 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
             clearTyping()
             updateLayout()
             onOpenSettings?()
+            return
+        case .usage:
+            clearTyping()
+            updateLayout()
+            onShowUsage?()
             return
         case nil: break
         }
@@ -426,7 +474,11 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
 
     /// Where the line being typed starts.
     private var typingTop: Double {
-        transcriptHeight + (attachmentText == nil ? 0 : attachmentView.textHeight)
+        attachmentTop + (attachmentText == nil ? 0 : attachmentView.textHeight)
+    }
+
+    private var attachmentTop: Double {
+        transcriptHeight + (usage == nil || isAnswering ? 0 : usageView.textHeight)
     }
 
     /// Grows upward from the origin until the line limit, then stops and scrolls.
@@ -464,8 +516,12 @@ public final class PromptBox: NSObject, NSTextViewDelegate, NSWindowDelegate {
         transcript.view.frame = NSRect(
             x: 0, y: 0, width: textWidth, height: transcriptHeight + Self.inset * 2)
         attachmentView.frame = NSRect(
+            x: 0, y: attachmentTop, width: textWidth,
+            height: bottom - attachmentTop + Self.inset * 2)
+        usageView.frame = NSRect(
             x: 0, y: transcriptHeight, width: textWidth,
-            height: bottom - transcriptHeight + Self.inset * 2)
+            height: attachmentTop - transcriptHeight + Self.inset * 2)
+        usageView.isHidden = usage == nil || isAnswering
         attachmentView.isHidden = attachmentText == nil
         marker.frame = NSRect(
             x: 0, y: bottom, width: style.indent + Self.inset * 2, height: line)

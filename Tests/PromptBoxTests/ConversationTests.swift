@@ -165,6 +165,31 @@ private let area = NSRect(x: 0, y: 0, width: 1500, height: 900)
     #expect(box.transcript.view.string == ">\thello")
 }
 
+@MainActor @Test func usageIsShownAboveTheTypingLineExceptWhileAnswering() {
+    let box = makeBox()
+    var shown = 0
+    box.onShowUsage = { shown += 1 }
+    let line = box.configuration.lineHeight
+    let height = Double(box.panel.frame.height)
+    box.usage = .init("5h 9%")
+    box.attachment = "text"
+    #expect(Double(box.panel.frame.height) == height + line * 2)
+    #expect(box.usageView.frame.minY < box.attachmentView.frame.minY)
+    #expect(box.attachmentView.frame.minY < box.textView.frame.minY)
+
+    submit("/usage", to: box)
+    #expect(shown == 1 && !box.isAnswering && box.attachment != nil)
+    box.usage = .init("one\ntwo", tone: .normal)
+    #expect(Double(box.panel.frame.height) == height + line * 3)
+
+    submit("hello", to: box)
+    #expect(box.usageView.isHidden)
+    #expect(Double(box.panel.frame.height) == height + line * 2)  // Attachment, question.
+    box.finishAnswer()
+    #expect(!box.usageView.isHidden)
+    #expect(!box.transcript.view.string.contains("one"))
+}
+
 @MainActor @Test func attachmentsCanBeRemoved() {
     let box = makeBox()
     var removed = 0

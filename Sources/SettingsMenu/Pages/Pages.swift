@@ -108,6 +108,9 @@ struct ChatPage: View {
     @ObservedObject var store: SettingsStore
 
     var body: some View {
+        Row(label: "Show plan usage") {
+            PixelSwitch(label: "Show plan usage", isOn: $store.settings.showsUsage)
+        }
         Row(label: "Use highlighted text") {
             PixelSwitch(
                 label: "Use highlighted text", isOn: $store.settings.usesHighlightedText)

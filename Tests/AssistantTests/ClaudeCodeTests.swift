@@ -26,7 +26,9 @@ private let script = #"""
             *limit*) echo '{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":1000}}'
                 echo '{"type":"result","is_error":true,"api_error_status":429,"result":"Limit"}' ;;
             *offline*) echo '{"type":"system","subtype":"api_retry","attempt":3,"error_status":null}' ;;
-            *) say "Hello "; say "there"; echo '{"type":"result","is_error":false,"result":"Hello there"}' ;;
+            *) say "Hello "; say "there"
+                echo '{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","unifiedWindows":{"five_hour":{"utilization":0.5}}}}'
+                echo '{"type":"result","is_error":false,"result":"Hello there","usage":{"input_tokens":7}}' ;;
         esac
     done
     """#
@@ -158,6 +160,18 @@ private struct Setup {
     _ = try await setup.answer("two")
     #expect(setup.lines("starts").allSatisfy { $0.contains("--session-id") })
     #expect(Set(setup.lines("starts")).count == 2)
+    await setup.cleanUp()
+}
+
+@Test func reportsUsageAfterAnAnswer() async throws {
+    let setup = try Setup()
+    #expect(await setup.assistant.usage == Usage())
+    _ = try await setup.answer("one")
+    #expect(await setup.assistant.usage.fiveHours?.used == 0.5)
+    #expect(await setup.assistant.usage.conversation == 7)
+    await setup.assistant.reset()  // The plan's limits outlast the conversation.
+    #expect(await setup.assistant.usage.fiveHours?.used == 0.5)
+    #expect(await setup.assistant.usage.conversation == nil)
     await setup.cleanUp()
 }
 

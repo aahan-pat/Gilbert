@@ -17,7 +17,7 @@ Gilbert is a personal project and still in development. For now it runs from Ter
 - Apple's Command Line Tools with Swift 6: `xcode-select --install`
 - [Claude Code](https://code.claude.com/docs/en/overview), installed and signed in with a Claude plan
 
-Questions count toward your plan's usual limits.
+Questions count toward your plan's usual limits. After each answer, a small line shows how much of the 5-hour and weekly limits you've used, including anything you've used elsewhere. It turns orange from 80%. You can hide it under **Chat** in the settings.
 
 ## Run it
 
@@ -41,6 +41,7 @@ The first run takes longer because it builds everything. The cat then appears be
 | Start a new conversation | `/new` or `Cmd + N` |
 | Change settings | `/settings` or `Cmd + ,` |
 | Copy the latest answer | `Cmd + C` |
+| See how much of your plan you've used | `/usage` |
 | Leave out highlighted text | Delete, before typing anything |
 
 Commands turn blue once you've typed them in full, so you can tell they won't be sent to Claude.

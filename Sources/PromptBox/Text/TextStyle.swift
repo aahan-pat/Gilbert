@@ -18,6 +18,8 @@ extension PromptBox {
         public var accentColor = NSColor.systemPink
         /// Used for commands such as /new while they're being typed.
         public var commandColor = NSColor.systemBlue
+        /// Used when a usage limit is close.
+        public var warningColor = NSColor.systemOrange
         /// The keys that control the textbox while it has the keyboard.
         public var keys = Keys()
         /// How visible sent questions and hints are, from 0 (hidden) to 1 (like answers).
