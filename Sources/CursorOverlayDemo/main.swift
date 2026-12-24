@@ -1,4 +1,5 @@
 import AppKit
+import Assistant
 import CursorOverlay
 import PromptBox
 
@@ -11,6 +12,10 @@ let resources = (Bundle.module.resourceURL ?? Bundle.module.bundleURL)
 final class DemoApp: NSObject, NSApplicationDelegate {
     private let overlay = CursorOverlay()
     private let promptBox = DemoApp.makePromptBox()
+    private let assistant: any Assistant = FakeAssistant()
+    private var answering: Task<Void, Never>?
+    /// Finishes before the next question is sent, so a late stop can't end the wrong answer.
+    private var stopping: Task<Void, Never>?
     private var hotKey: HotKey?
     private var statusItem: NSStatusItem?
     private let toggleItem = NSMenuItem(
@@ -75,13 +80,23 @@ final class DemoApp: NSObject, NSApplicationDelegate {
         configuration.maxLines = TextSettings.maxLines
         configuration.darkModeColor = TextSettings.textColorInDarkMode
         configuration.lightModeColor = TextSettings.textColorInLightMode
+        configuration.accentColor = TextSettings.accentColor
         configuration.glowStrength = TextSettings.glowStrength
+        configuration.waitingWords = TextSettings.waitingWords
         return PromptBox(configuration: configuration)
     }
 
     private func setUpPromptBox() {
-        // Decide what happens with the typed text here.
-        promptBox.onSubmit = { text in print("You typed: \(text)") }
+        promptBox.onSubmit = { [weak self] question in self?.ask(question) }
+        promptBox.onStop = { [weak self] in self?.stopAnswering() }
+        promptBox.onEnd = { [weak self] in
+            guard let self else { return }
+            stopAnswering()
+            stopping = Task { [assistant, stopping] in
+                await stopping?.value
+                await assistant.reset()
+            }
+        }
 
         if TextSettings.followsCursor {
             overlay.onMove = { [weak self] cursor in
@@ -89,7 +104,7 @@ final class DemoApp: NSObject, NSApplicationDelegate {
                 promptBox.move(textStart: textStart(forCursor: cursor))
             }
         }
-        promptBox.onClose = { [weak self] in self?.overlay.staysAwake = false }
+        promptBox.onHide = { [weak self] in self?.overlay.staysAwake = false }
 
         hotKey = HotKey(key: TextSettings.shortcutKey, modifiers: TextSettings.shortcutModifiers) {
             [weak self] in self?.togglePromptBox()
@@ -100,6 +115,32 @@ final class DemoApp: NSObject, NSApplicationDelegate {
                 "or it isn't a letter or number with Control, Option or Command.")
         } else {
             print("Press \(shortcutName) to open the textbox.")
+        }
+    }
+
+    private func ask(_ question: String) {
+        answering = Task { [assistant, promptBox, stopping] in
+            await stopping?.value
+            do {
+                for try await piece in await assistant.ask(question) {
+                    guard !Task.isCancelled else { return }
+                    promptBox.appendAnswer(piece)
+                }
+                guard !Task.isCancelled else { return }
+                promptBox.finishAnswer()
+            } catch {
+                guard !Task.isCancelled else { return }
+                promptBox.finishAnswer(note: error.localizedDescription)
+            }
+        }
+    }
+
+    private func stopAnswering() {
+        answering?.cancel()
+        answering = nil
+        stopping = Task { [assistant, stopping] in
+            await stopping?.value
+            await assistant.stop()
         }
     }
 
@@ -114,12 +155,14 @@ final class DemoApp: NSObject, NSApplicationDelegate {
 
     @objc private func togglePromptBox() {
         if promptBox.isVisible {
-            promptBox.hide()
+            // Clicking another app leaves a conversation open, so come back to it first.
+            if promptBox.isFocused { promptBox.hide() } else { promptBox.focus() }
         } else {
             let follow = TextSettings.followsCursor && overlay.isRunning
             promptBox.show(
                 textStart: textStart(
-                    forCursor: follow ? overlay.trailingPoint : NSEvent.mouseLocation))
+                    forCursor: follow ? overlay.trailingPoint : NSEvent.mouseLocation),
+                following: follow)
             overlay.staysAwake = follow
         }
     }

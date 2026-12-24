@@ -1,7 +1,7 @@
 import AppKit
 
 /// A small invisible window that sits under the cursor and passes scrolling on.
-/// Any click closes the textbox, just as clicking elsewhere does.
+/// Any click counts as clicking outside the textbox.
 final class ScrollCatcher: NSPanel {
     var onScroll: ((NSEvent) -> Void)?
     var onClick: (() -> Void)?

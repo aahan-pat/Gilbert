@@ -15,6 +15,10 @@ extension PromptBox {
         public var maxLines = 8
         public var darkModeColor = NSColor.white
         public var lightModeColor = NSColor(white: 0.1, alpha: 1)
+        /// Used for the answer marker, the waiting animation and notes.
+        public var accentColor = NSColor(red: 0.85, green: 0.47, blue: 0.34, alpha: 1)
+        /// One of these is shown while waiting for an answer.
+        public var waitingWords = ["Thinking"]
         /// Strength of the soft glow around the text, from 0 to 1.
         public var glowStrength = 0.6
 
@@ -36,6 +40,12 @@ extension PromptBox {
 struct TextStyle {
     let font: NSFont
     let paragraph: NSParagraphStyle
+    /// A line that starts with a marker, a tab, then text. Wrapped lines align with the text.
+    let markedParagraph: NSParagraphStyle
+    /// A line without a marker, aligned with the text of marked lines.
+    let indentedParagraph: NSParagraphStyle
+    /// Room for a marker such as ">" and the space after it.
+    let indent: Double
     private let configuration: PromptBox.Configuration
 
     init(_ configuration: PromptBox.Configuration) {
@@ -50,6 +60,21 @@ struct TextStyle {
         style.minimumLineHeight = configuration.lineHeight
         style.maximumLineHeight = configuration.lineHeight
         paragraph = style
+
+        let attributes: [NSAttributedString.Key: Any] = [.font: font]
+        let widths = [">", "*", "+", "·"].map {
+            ($0 as NSString).size(withAttributes: attributes).width
+        }
+        let space = (" " as NSString).size(withAttributes: attributes).width
+        indent = ((widths.max() ?? 0) + space).rounded(.up)
+        let marked = style.mutableCopy() as! NSMutableParagraphStyle
+        marked.headIndent = indent
+        marked.tabStops = [NSTextTab(textAlignment: .left, location: indent)]
+        markedParagraph = marked
+        let indented = style.mutableCopy() as! NSMutableParagraphStyle
+        indented.headIndent = indent
+        indented.firstLineHeadIndent = indent
+        indentedParagraph = indented
     }
 
     /// From the top of a line down to where the letters sit.
@@ -58,6 +83,28 @@ struct TextStyle {
     /// The typing cursor is slightly taller than a capital letter.
     var caretHeight: Double { font.capHeight.rounded() + 4 }
     var caretTop: Double { baseline - font.capHeight.rounded() - 2 }
+
+    var accent: NSColor { configuration.accentColor }
+
+    /// Swaps typographic characters the font lacks for plain ones, so they don't appear
+    /// in a mismatched font.
+    func drawable(_ text: String) -> String {
+        let plain: [Character: String] = [
+            "\u{2018}": "'", "\u{2019}": "'", "\u{201C}": "\"", "\u{201D}": "\"",
+            "\u{2013}": "-", "\u{2014}": "-", "\u{2026}": "...", "\u{2022}": "-",
+            "\u{00A0}": " ",
+        ]
+        let covered = font.coveredCharacterSet
+        return text.reduce(into: "") { result, character in
+            if let swap = plain[character], let scalar = character.unicodeScalars.first,
+                !covered.contains(scalar)
+            {
+                result += swap
+            } else {
+                result.append(character)
+            }
+        }
+    }
 
     func color(dark: Bool) -> NSColor {
         dark ? configuration.darkModeColor : configuration.lightModeColor

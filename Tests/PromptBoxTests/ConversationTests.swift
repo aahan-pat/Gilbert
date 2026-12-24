@@ -1,0 +1,122 @@
+import AppKit
+import Testing
+
+@testable import PromptBox
+
+private let area = NSRect(x: 0, y: 0, width: 1500, height: 900)
+
+@MainActor private func makeBox(textStart: NSPoint = NSPoint(x: 500, y: 300)) -> PromptBox {
+    _ = NSApplication.shared
+    let box = PromptBox()
+    box.place(textStart: textStart, within: area)
+    return box
+}
+
+@MainActor private func submit(_ text: String, to box: PromptBox) {
+    box.textView.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+    box.textView.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+}
+
+@MainActor private func pressEscape(in box: PromptBox) {
+    box.textView.doCommand(by: #selector(NSResponder.cancelOperation(_:)))
+}
+
+@MainActor @Test func showsTheQuestionAndAnswer() {
+    let box = makeBox()
+    submit("hello", to: box)
+    #expect(box.isAnswering)
+    for piece in ["\n", "Hi ", "there.\n\n", "Bye."] { box.appendAnswer(piece) }
+    box.finishAnswer()
+    #expect(!box.isAnswering)
+    #expect(box.transcript.view.string == ">\thello\n*\tHi there.\n\nBye.")
+    #expect(box.transcript.latestAnswer == "Hi there.\n\nBye.")
+}
+
+@MainActor @Test func conversationFollowsTheCursor() throws {
+    _ = NSApplication.shared
+    let screen = try #require(NSScreen.screens.first).visibleFrame
+    let start = NSPoint(x: screen.midX, y: screen.midY)
+    let box = PromptBox()
+    box.show(textStart: start, following: true)
+    defer { box.close() }
+
+    func expectToFollow(_ comment: Comment) {
+        let before = box.panel.frame
+        box.move(textStart: NSPoint(x: start.x + 40, y: start.y - 30))
+        #expect(box.panel.frame == before.offsetBy(dx: 40, dy: -30), comment)
+        box.move(textStart: start)
+    }
+    submit("hello", to: box)
+    expectToFollow("while waiting")
+    box.appendAnswer("An answer ")
+    expectToFollow("while answering")
+    box.finishAnswer()
+    expectToFollow("after the answer")
+}
+
+@MainActor @Test func returnDoesNothingWhileAnswering() {
+    let box = makeBox()
+    var questions = 0
+    box.onSubmit = { _ in questions += 1 }
+    submit("one", to: box)
+    submit("two", to: box)
+    #expect(questions == 1)
+    box.finishAnswer()
+    submit("", to: box)
+    #expect(questions == 2)  // "two" was still there, waiting to be sent.
+}
+
+@MainActor @Test func escapeStopsThenCloses() {
+    let box = makeBox()
+    var stops = 0
+    var ends = 0
+    box.onStop = { stops += 1 }
+    box.onEnd = { ends += 1 }
+    submit("hello", to: box)
+    box.appendAnswer("Partial")
+
+    pressEscape(in: box)
+    #expect(stops == 1 && ends == 0)
+    #expect(!box.isAnswering && box.hasConversation)
+    box.appendAnswer("too late")
+    #expect(box.transcript.latestAnswer == "Partial")
+
+    pressEscape(in: box)
+    #expect(stops == 1 && ends == 1)
+    #expect(!box.hasConversation)
+}
+
+@MainActor @Test func longAnswersScrollAndKeepTheReadersPlace() {
+    let box = makeBox()
+    submit("hello", to: box)
+    box.appendAnswer(String(repeating: "lots of words ", count: 100))
+    let limit =
+        Double(box.configuration.maxLines) * box.configuration.lineHeight + PromptBox.inset * 2
+    #expect(Double(box.panel.frame.height) == limit)
+    #expect(box.transcript.view.visibleRect.minY > 0)  // Followed the new text.
+
+    box.transcript.view.scroll(.zero)
+    box.appendAnswer(String(repeating: "even more words ", count: 50))
+    #expect(box.transcript.view.visibleRect.minY == 0)
+}
+
+@MainActor @Test func answersNearTheTopOfTheScreenGetFullHeight() {
+    let box = makeBox(textStart: NSPoint(x: 500, y: 870))
+    submit("hello", to: box)
+    box.appendAnswer(String(repeating: "lots of words ", count: 100))
+    let limit =
+        Double(box.configuration.maxLines) * box.configuration.lineHeight + PromptBox.inset * 2
+    #expect(Double(box.panel.frame.height) == limit)
+    #expect(area.contains(box.panel.frame))
+}
+
+@MainActor @Test func swapsOnlyCharactersTheFontLacks() {
+    let fonts = URL(filePath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .appending(path: "Sources/CursorOverlayDemo/Resources/font")
+    PromptBox.loadFonts(from: fonts)
+    var configuration = PromptBox.Configuration()
+    #expect(TextStyle(configuration).drawable("it’s — ok") == "it’s — ok")
+    configuration.fontName = "m5x7"
+    #expect(TextStyle(configuration).drawable("it’s — ok…") == "it's - ok...")
+}
