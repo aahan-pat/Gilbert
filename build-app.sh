@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Builds build/Gilbert.app, using the files in Packaging:
+# Builds build/Gilbert.app, using the files in Package:
 #
 #     ./build-app.sh          # just the steps
 #     ./build-app.sh --v      # explains each step and shows all output
@@ -19,7 +19,7 @@ done
 cd "${0:A:h}"
 app="build/Gilbert.app"
 certificate="Gilbert Local Signing"
-version=$(plutil -extract CFBundleShortVersionString raw Packaging/Info.plist)
+version=$(plutil -extract CFBundleShortVersionString raw Package/Info.plist)
 build=$(git rev-list --count HEAD)
 temporary=$(mktemp -d)
 
@@ -64,19 +64,19 @@ cp "$products/Gilbert" "$app/Contents/MacOS/"
 explain "Adding the images and fonts"
 cp -R "$products/Gilbert_Gilbert.bundle" "$app/Contents/Resources/"
 explain "Adding Info.plist, with version $version and build $build"
-cp Packaging/Info.plist "$app/Contents/"
+cp Package/Info.plist "$app/Contents/"
 plutil -replace CFBundleVersion -string "$build" "$app/Contents/Info.plist"
 
 step 3 "Drawing the icon"
 cat="Sources/Gilbert/Resources/img/cursor.png"
 explain "Drawing $cat in 10 sizes"
-run swift Packaging/make-icon.swift "$cat" "$temporary/Gilbert.iconset"
+run swift Package/make-icon.swift "$cat" "$temporary/Gilbert.iconset"
 explain "Combining them into Gilbert.icns"
 run iconutil -c icns "$temporary/Gilbert.iconset" -o "$app/Contents/Resources/Gilbert.icns"
 
 step 4 "Getting the signing certificate"
 explain "It lets macOS recognize every build as the same app, so permissions are kept."
-run Packaging/make-certificate.sh
+run Package/make-certificate.sh
 
 # This must come after everything is added: any later change breaks the signature.
 step 5 "Signing the app (if macOS asks to use the key, choose Always Allow)"
