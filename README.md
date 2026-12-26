@@ -43,6 +43,7 @@ The first run takes longer because it builds everything. The cat then appears be
 | Change settings | `/settings` or `Cmd + ,` |
 | Copy the latest answer | `Cmd + C` |
 | See how much of your plan you've used | `/usage` |
+| See your Claude Code sessions | `/agents`, once it's turned on (see below) |
 | Leave out highlighted text | Delete, before typing anything |
 
 Commands turn blue once you've typed them in full, so you can tell they won't be sent to Claude.
@@ -82,7 +83,7 @@ Type `/settings` in the chat, or choose Settings from the menu bar icon. The men
 
 You can change the cat, text, colors, symbols, keys, Claude model and personality. Your changes are saved in `~/Library/Application Support/Gilbert`.
 
-The starting values, and a few settings that aren't in the menu, are in [`Sources/Gilbert/Config`](Sources/Gilbert/Config). Anything you've changed in the menu is used instead of the value there.
+The starting values, and a few settings that aren't in the menu, are in [`Sources/App/Config`](Sources/App/Config). Anything you've changed in the menu is used instead of the value there.
 
 | File | What's in it |
 |---|---|
@@ -90,7 +91,13 @@ The starting values, and a few settings that aren't in the menu, are in [`Source
 | `TextSettings.swift` | Font, colors, symbols and keys |
 | `AssistantSettings.swift` | Claude model, personality, highlighted text and the error message |
 
-To use your own image, put it in `Sources/Gilbert/Resources/img` and set `imageFile` in `ImageSettings.swift`. To add a font, put it in `Sources/Gilbert/Resources/font` and run Gilbert again. It then appears in the menu.
+To use your own image, put it in `Sources/App/Resources/img` and set `imageFile` in `ImageSettings.swift`. To add a font, put it in `Sources/App/Resources/font` and run Gilbert again. It then appears in the menu.
+
+## Your Claude Code sessions
+
+`/agents` lists the Claude Code sessions on your Mac and whether each one is working, waiting for you or done. It's off until you turn on **See my Claude sessions** under **Claude** in the settings.
+
+Gilbert gets the list from Claude Code on your Mac. It isn't sent to Claude and doesn't use your plan.
 
 ## Privacy
 
@@ -110,12 +117,12 @@ Gilbert is written in Swift with AppKit and has no third-party packages.
 
 | Folder in `Sources` | What it does |
 |---|---|
-| `Gilbert` | The app that puts the others together, with its starting settings |
-| `CursorOverlay` | Draws the image that follows the cursor |
-| `PromptBox` | The textbox, conversation and keyboard shortcuts |
+| `App` | The app that puts the others together, with its starting settings |
+| `Overlay` | Draws the image that follows the cursor |
+| `Prompt` | The textbox, conversation and keyboard shortcuts |
 | `Assistant` | Runs Claude Code and reads its answers |
-| `SelectedText` | Reads highlighted text from other apps |
-| `SettingsMenu` | The `/settings` menu, and saving your changes |
+| `Selection` | Reads highlighted text from other apps |
+| `Settings` | The `/settings` menu, and saving your changes |
 
 Inside each one, files are grouped into folders by what they do. The [structure section](docs/claude-technical.md#structure) shows them all.
 
@@ -136,7 +143,7 @@ The [`docs`](docs) folder has more: the [build plan](docs/claude-plan.md), [how 
 ## Fonts
 
 - [m5x7](https://managore.itch.io/m5x7) by Daniel Linssen, CC0
-- [Tiny5](Sources/Gilbert/Resources/font/Tiny5-OFL.txt) and [DotGothic16](Sources/Gilbert/Resources/font/DotGothic16-OFL.txt), under the SIL Open Font License
+- [Tiny5](Sources/App/Resources/font/Tiny5-OFL.txt) and [DotGothic16](Sources/App/Resources/font/DotGothic16-OFL.txt), under the SIL Open Font License
 
 ## License
 

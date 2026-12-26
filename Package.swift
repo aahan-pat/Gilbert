@@ -7,17 +7,18 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "Gilbert",
-            dependencies: ["CursorOverlay", "PromptBox", "Assistant", "SelectedText", "SettingsMenu"],
+            dependencies: ["Overlay", "Prompt", "Assistant", "Selection", "Settings"],
+            path: "Sources/App",
             resources: [.copy("Resources")]),
-        .target(name: "CursorOverlay"),
-        .target(name: "PromptBox"),
+        .target(name: "Overlay"),
+        .target(name: "Prompt"),
         .target(name: "Assistant"),
-        .target(name: "SelectedText"),
-        .target(name: "SettingsMenu", dependencies: ["PromptBox"]),
-        .testTarget(name: "CursorOverlayTests", dependencies: ["CursorOverlay"]),
-        .testTarget(name: "PromptBoxTests", dependencies: ["PromptBox"]),
-        .testTarget(name: "AssistantTests", dependencies: ["Assistant"]),
-        .testTarget(name: "SelectedTextTests", dependencies: ["SelectedText"]),
-        .testTarget(name: "SettingsMenuTests", dependencies: ["SettingsMenu"]),
+        .target(name: "Selection"),
+        .target(name: "Settings", dependencies: ["Prompt"]),
+        .testTarget(name: "OverlayTests", dependencies: ["Overlay"], path: "Tests/Overlay"),
+        .testTarget(name: "PromptTests", dependencies: ["Prompt"], path: "Tests/Prompt"),
+        .testTarget(name: "AssistantTests", dependencies: ["Assistant"], path: "Tests/Assistant"),
+        .testTarget(name: "SelectionTests", dependencies: ["Selection"], path: "Tests/Selection"),
+        .testTarget(name: "SettingsTests", dependencies: ["Settings"], path: "Tests/Settings"),
     ]
 )

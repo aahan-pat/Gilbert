@@ -2,7 +2,7 @@
 
 `CursorOverlay` draws an image that trails the cursor, above other apps and on every screen. The app starts it, sets it up and otherwise ignores it.
 
-To change how it looks or moves, use `/settings` or [`ImageSettings.swift`](../Sources/Gilbert/Config/ImageSettings.swift). No code changes are needed.
+To change how it looks or moves, use `/settings` or [`ImageSettings.swift`](../Sources/App/Config/ImageSettings.swift). No code changes are needed.
 
 ## Each frame
 
@@ -34,7 +34,7 @@ let acceleration = (target - position) * stiffness - velocity * damping
 
 ## Files
 
-| File in `Sources/CursorOverlay` | What it does |
+| File in `Sources/Overlay` | What it does |
 |---|---|
 | `CursorOverlay.swift` | Windows and the frame loop |
 | `Configuration.swift` | Image, size, distance and movement |

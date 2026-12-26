@@ -20,18 +20,17 @@ No third-party packages are needed. Anthropic's Agent SDK offers a similar conne
 
 ## Structure
 
-Each folder in `Sources` is a separate module, and folders inside a module only group related files. The file a module is named after is the place to start reading.
+Each folder in `Sources` is a separate module, and folders inside a module only group related files. Folder names are one word. `App` builds the program called `Gilbert`; the others are named after their folders. In each module, start with the main file, listed first below.
 
 ```text
 Sources/
-├── Gilbert/                        # the app, which connects the modules
+├── App/                            # the app, which connects the modules
 │   ├── main.swift                  # starts the app
-│   ├── App/
-│   │   ├── GilbertApp.swift        # start reading here: connects everything
-│   │   ├── MenuBar.swift           # the menu bar icon and its menu
-│   │   ├── GlobalKeys.swift        # the keys that work in every app
-│   │   ├── Problems.swift          # what the menu bar warns about
-│   │   └── LoginItem.swift         # opening at login
+│   ├── GilbertApp.swift            # start reading here: connects everything
+│   ├── MenuBar.swift               # the menu bar icon and its menu
+│   ├── GlobalKeys.swift            # the keys that work in every app
+│   ├── Problems.swift              # what the menu bar warns about
+│   ├── LoginItem.swift             # opening at login
 │   ├── Chat/
 │   │   ├── Chat.swift              # passes questions and answers between textbox and Claude
 │   │   └── Highlights.swift        # adds highlighted text to a question
@@ -41,12 +40,13 @@ Sources/
 │   ├── Assistant.swift             # what any answer source must do
 │   ├── AssistantError.swift        # the reasons Claude might not be working
 │   ├── Usage.swift                 # how much of the plan has been used, in words
-│   └── ClaudeCode/
+│   └── Claude/
 │       ├── ClaudeCode.swift        # starts, talks to and stops Claude Code
 │       ├── ClaudeCodeEvent.swift   # reads each line of its output
+│       ├── ClaudeSession.swift     # the user's other Claude Code sessions
 │       ├── ChildProcess.swift      # runs a program and passes lines to and from it
 │       └── SavedConversations.swift # deletes saved conversations when they're closed
-├── PromptBox/                      # the textbox
+├── Prompt/                         # the textbox
 │   ├── PromptBox.swift             # opening, closing and the conversation
 │   ├── PromptBox+Drawing.swift     # colors, markers, the lines above the typing line
 │   ├── PromptBox+Layout.swift      # where everything goes
@@ -57,13 +57,13 @@ Sources/
 │   ├── Text/                       # fonts, colors, text views
 │   ├── Windows/                    # the see-through windows
 │   └── Keyboard/                   # keyboard shortcuts
-├── CursorOverlay/                  # the image that follows the cursor
+├── Overlay/                        # the image that follows the cursor
 │   ├── CursorOverlay.swift         # windows and the frame loop
 │   ├── Configuration.swift         # image, size, distance and movement
 │   ├── Drawing/                    # image, dot and window
 │   └── Movement/                   # the spring
-├── SelectedText/                   # reads highlighted text from other apps
-└── SettingsMenu/                   # the /settings menu
+├── Selection/                      # reads highlighted text from other apps
+└── Settings/                       # the /settings menu
     ├── SettingsMenu.swift          # opening, closing, recording a key
     ├── SettingsPanel.swift         # which keys go to the menu or the chat
     ├── SettingsView.swift          # title, tabs and reset
@@ -117,7 +117,7 @@ claude -p
 | `--tools ""`, `--strict-mcp-config` | Gilbert can only answer. It can't read files, run commands or use connected services |
 | `--safe-mode` | Skips personal Claude Code customizations, so coding setup doesn't affect Gilbert |
 | `--settings` with `Read` denied | Without it, `@` and a file name in a question still reads that file, even with tools off (**tested**) |
-| `--disable-slash-commands` | Questions starting with `/` aren't commands. Gilbert also adds a space in front of them. `/new`, `/exit`, `/settings` and `/usage` are Gilbert's own commands and never reach Claude |
+| `--disable-slash-commands` | Questions starting with `/` aren't commands. Gilbert also adds a space in front of them. `/new`, `/exit`, `/settings`, `/usage` and `/agents` are Gilbert's own commands and never reach Claude |
 | `--session-id`, `--resume` | Lets a new process carry on the same conversation |
 
 Don't use `--bare`. It starts with less, but requires an API key.
@@ -197,6 +197,10 @@ Claude Code reports usage along with an answer (**tested**), so showing it costs
 - **Conversation size:** `usage` in the `result` adds up to the conversation's length, and `modelUsage` has the model's limit.
 
 It's only as recent as the last answer, so use elsewhere shows up after the next question. A limit whose reset time has passed is hidden. I didn't check whether these fields are documented. If their format changes, Gilbert leaves out the usage and still shows the answer.
+
+## Listing other sessions
+
+`/agents` runs `claude agents --json --all`, the documented way to read session state from another program. It's a separate, short run that sends nothing to Claude. Gilbert leaves out its own session, puts the ones waiting for the user first, and gives up after 5 seconds. `seesSessions` turns it on; it's off by default.
 
 ## Remembering the conversation
 

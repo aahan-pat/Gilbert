@@ -68,7 +68,7 @@ cp Package/Info.plist "$app/Contents/"
 plutil -replace CFBundleVersion -string "$build" "$app/Contents/Info.plist"
 
 step 3 "Drawing the icon"
-cat="Sources/Gilbert/Resources/img/cursor.png"
+cat="Sources/App/Resources/img/cursor.png"
 explain "Drawing $cat in 10 sizes"
 run swift Package/make-icon.swift "$cat" "$temporary/Gilbert.iconset"
 explain "Combining them into Gilbert.icns"
